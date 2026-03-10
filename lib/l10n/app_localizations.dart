@@ -1,0 +1,465 @@
+import 'package:flutter/material.dart';
+
+class AppLocalizations {
+  final Locale locale;
+  AppLocalizations(this.locale);
+
+  static AppLocalizations of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations)!;
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  bool get isArabic => locale.languageCode == 'ar';
+
+  static final Map<String, Map<String, String>> _s = {
+    'en': {
+      // App
+      'appName': 'Match Systems',
+      'appTagline': 'Employee Portal',
+      'poweredByErpNext': 'Powered by ERPNext',
+      'language': 'العربية',
+      // Auth
+      'signIn': 'Sign In',
+      'signInDescription': 'Sign in to your employee account',
+      'connectSignIn': 'Sign In',
+      'username': 'Email / Username',
+      'password': 'Password',
+      'apiKey': 'API Key',
+      'apiSecret': 'API Secret',
+      'passwordAuth': 'Password',
+      'apiKeyAuth': 'API Keys',
+      'loginFailed': 'Login failed',
+      // Common
+      'cancel': 'Cancel',
+      'submit': 'Submit',
+      'close': 'Close',
+      'error': 'Error',
+      'required': 'Required',
+      'fillRequired': 'Please fill all required fields',
+      'logout': 'Logout',
+      'areYouSure': 'Are you sure you want to logout?',
+      'noData': 'No data available',
+      // Bottom Nav
+      'home': 'Home',
+      'attendance': 'Attendance',
+      'leaves': 'Leaves',
+      'tasks': 'Tasks',
+      'profile': 'Profile',
+      // Greetings
+      'goodMorning': 'Good Morning',
+      'goodAfternoon': 'Good Afternoon',
+      'goodEvening': 'Good Evening',
+      // Dashboard
+      'quickActions': 'Quick Actions',
+      'checkIn': 'Check In',
+      'applyLeave': 'Apply Leave',
+      'expenses': 'Expenses',
+      'salary': 'Salary',
+      'thisMonth': 'This Month',
+      'present': 'Present',
+      'absent': 'Absent',
+      'pendingLeaves': 'Pending Leaves',
+      'draftExpenses': 'Draft Expenses',
+      'recentUpdates': 'Recent Updates',
+      'seeAll': 'See All',
+      'noRecentNotifications': 'No recent notifications',
+      'attendanceBreakdown': 'Attendance Breakdown',
+      'onLeave': 'On Leave',
+      'reportsAnalytics': 'Reports & Analytics',
+      'reports': 'Reports',
+      'thisMonthSummary': 'This Month Summary',
+      'leaveBalance': 'Leave Balance',
+      'leaveBalanceChart': 'Leave Balance Chart',
+      'salaryTrend': 'Salary Trend',
+      'recentExpenses': 'Recent Expenses',
+      'financial': 'Financial',
+      // Attendance
+      'today': 'Today',
+      'notMarked': 'Not Marked',
+      'checkInBtn': 'Check In',
+      'checkOutBtn': 'Check Out',
+      'checkedInSuccess': 'Checked In successfully!',
+      'checkedOutSuccess': 'Checked Out successfully!',
+      'noRecords': 'No Records',
+      'attendanceRecordsHere': 'Attendance records will appear here',
+      // Leave
+      'leaveManagement': 'Leave Management',
+      'myLeaves': 'My Leaves',
+      'balance': 'Balance',
+      'applyForLeave': 'Apply for Leave',
+      'leaveType': 'Leave Type',
+      'fromDate': 'From Date',
+      'toDate': 'To Date',
+      'halfDay': 'Half Day',
+      'reason': 'Reason',
+      'submitApplication': 'Submit Application',
+      'applyLeaveBtn': 'Apply Leave',
+      'leaveSubmitted': 'Leave submitted!',
+      'noLeaveApplications': 'No Leave Applications',
+      'applyUsingButton': 'Apply using the button below',
+      'noAllocations': 'No Allocations',
+      'leaveBalanceHere': 'Leave balance will appear here',
+      'allocated': 'Allocated',
+      'used': 'Used',
+      'remaining': 'Remaining',
+      'days': 'day(s)',
+      // Expense
+      'expenseClaims': 'Expense Claims',
+      'newClaim': 'New Claim',
+      'newExpenseClaim': 'New Expense Claim',
+      'expenseType': 'Expense Type',
+      'amount': 'Amount',
+      'expenseDate': 'Expense Date',
+      'description': 'Description',
+      'submitExpense': 'Submit Expense',
+      'expenseCreated': 'Expense created!',
+      'noExpenses': 'No Expenses',
+      'createFirstExpense': 'Create your first expense claim',
+      'claimedAmount': 'Claimed Amount',
+      // Salary
+      'salarySlips': 'Salary Slips',
+      'salarySlipDetails': 'Salary Slip Details',
+      'netPay': 'Net Pay',
+      'earnings': 'Earnings',
+      'deductions': 'Deductions',
+      'totalEarnings': 'Total Earnings',
+      'totalDeductions': 'Total Deductions',
+      'grossPay': 'Gross',
+      'noSalarySlips': 'No Salary Slips',
+      'salarySlipsHere': 'Your salary slips will appear here',
+      // Tasks
+      'myTasks': 'My Tasks',
+      'all': 'All',
+      'project': 'Project',
+      'priority': 'Priority',
+      'dueDate': 'Due Date',
+      'updateStatus': 'Update Status',
+      'noTasks': 'No Tasks',
+      'tasksAssignedHere': 'Tasks assigned to you will appear here',
+      // Profile
+      'myProfile': 'My Profile',
+      'employeeId': 'Employee ID',
+      'email': 'Email',
+      'phone': 'Phone',
+      'company': 'Company',
+      'dateOfJoining': 'Date of Joining',
+      'employmentType': 'Employment Type',
+      'reportsTo': 'Reports To',
+      'submitAndTrack': 'Submit & track',
+      'viewPayroll': 'View payroll',
+      'signOut': 'Sign out',
+      // Notifications
+      'notifications': 'Notifications',
+      'noNotifications': 'No Notifications',
+      'allCaughtUp': "You're all caught up!",
+      'notification': 'Notification',
+      // Leave Types
+      'casualLeave': 'Casual Leave',
+      'sickLeave': 'Sick Leave',
+      'earnedLeave': 'Earned Leave',
+      'leaveWithoutPay': 'Leave Without Pay',
+      'compensatoryOff': 'Compensatory Off',
+      'privilegeLeave': 'Privilege Leave',
+      // Expense Types
+      'travel': 'Travel',
+      'foodAndBeverage': 'Food and Beverage',
+      'calls': 'Calls',
+      'medical': 'Medical',
+      'miscellaneous': 'Miscellaneous',
+      'officeSupplies': 'Office Supplies',
+      'transportation': 'Transportation',
+      // Task / Status
+      'statusOpen': 'Open',
+      'statusWorking': 'Working',
+      'statusPendingReview': 'Pending Review',
+      'statusOverdue': 'Overdue',
+      'statusCompleted': 'Completed',
+      'statusCancelled': 'Cancelled',
+      'statusDraft': 'Draft',
+      'statusPending': 'Pending',
+      'statusApproved': 'Approved',
+      'statusRejected': 'Rejected',
+      'statusPresent': 'Present',
+      'statusAbsent': 'Absent',
+      'statusSubmitted': 'Submitted',
+      // Time
+      'justNow': 'Just now',
+      'minutesAgo': 'm ago',
+      'hoursAgo': 'h ago',
+      'daysAgo': 'd ago',
+    },
+    'ar': {
+      // App
+      'appName': 'ماتش سيستمز',
+      'appTagline': 'بوابة الموظفين',
+      'poweredByErpNext': 'مدعوم بـ ERPNext',
+      'language': 'English',
+      // Auth
+      'signIn': 'تسجيل الدخول',
+      'signInDescription': 'سجّل دخولك إلى حسابك',
+      'connectSignIn': 'تسجيل الدخول',
+      'username': 'البريد الإلكتروني / اسم المستخدم',
+      'password': 'كلمة المرور',
+      'apiKey': 'مفتاح API',
+      'apiSecret': 'سر API',
+      'passwordAuth': 'بكلمة المرور',
+      'apiKeyAuth': 'مفاتيح API',
+      'loginFailed': 'فشل تسجيل الدخول',
+      // Common
+      'cancel': 'إلغاء',
+      'submit': 'إرسال',
+      'close': 'إغلاق',
+      'error': 'خطأ',
+      'required': 'مطلوب',
+      'fillRequired': 'يرجى ملء جميع الحقول المطلوبة',
+      'logout': 'تسجيل الخروج',
+      'areYouSure': 'هل أنت متأكد من تسجيل الخروج؟',
+      'noData': 'لا توجد بيانات',
+      // Bottom Nav
+      'home': 'الرئيسية',
+      'attendance': 'الحضور',
+      'leaves': 'الإجازات',
+      'tasks': 'المهام',
+      'profile': 'الملف',
+      // Greetings
+      'goodMorning': 'صباح الخير',
+      'goodAfternoon': 'مساء الخير',
+      'goodEvening': 'مساء النور',
+      // Dashboard
+      'quickActions': 'إجراءات سريعة',
+      'checkIn': 'تسجيل الحضور',
+      'applyLeave': 'طلب إجازة',
+      'expenses': 'المصروفات',
+      'salary': 'الراتب',
+      'thisMonth': 'هذا الشهر',
+      'present': 'حاضر',
+      'absent': 'غائب',
+      'pendingLeaves': 'إجازات معلقة',
+      'draftExpenses': 'مصروفات مسودة',
+      'recentUpdates': 'آخر التحديثات',
+      'seeAll': 'عرض الكل',
+      'noRecentNotifications': 'لا توجد إشعارات حديثة',
+      'attendanceBreakdown': 'ملخص الحضور',
+      'onLeave': 'في إجازة',
+      'reportsAnalytics': 'التقارير والتحليلات',
+      'reports': 'التقارير',
+      'thisMonthSummary': 'ملخص الشهر الحالي',
+      'leaveBalance': 'رصيد الإجازات',
+      'leaveBalanceChart': 'مخطط رصيد الإجازات',
+      'salaryTrend': 'اتجاه الراتب',
+      'recentExpenses': 'المصروفات الأخيرة',
+      'financial': 'المالية',
+      // Attendance
+      'today': 'اليوم',
+      'notMarked': 'غير مسجل',
+      'checkInBtn': 'تسجيل دخول',
+      'checkOutBtn': 'تسجيل خروج',
+      'checkedInSuccess': 'تم تسجيل الدخول بنجاح!',
+      'checkedOutSuccess': 'تم تسجيل الخروج بنجاح!',
+      'noRecords': 'لا توجد سجلات',
+      'attendanceRecordsHere': 'ستظهر سجلات الحضور هنا',
+      // Leave
+      'leaveManagement': 'إدارة الإجازات',
+      'myLeaves': 'إجازاتي',
+      'balance': 'الرصيد',
+      'applyForLeave': 'طلب إجازة',
+      'leaveType': 'نوع الإجازة',
+      'fromDate': 'من تاريخ',
+      'toDate': 'إلى تاريخ',
+      'halfDay': 'نصف يوم',
+      'reason': 'السبب',
+      'submitApplication': 'تقديم الطلب',
+      'applyLeaveBtn': 'طلب إجازة',
+      'leaveSubmitted': 'تم تقديم طلب الإجازة!',
+      'noLeaveApplications': 'لا توجد طلبات إجازة',
+      'applyUsingButton': 'قدم طلبك باستخدام الزر أدناه',
+      'noAllocations': 'لا توجد مخصصات',
+      'leaveBalanceHere': 'سيظهر رصيد الإجازات هنا',
+      'allocated': 'المخصص',
+      'used': 'المستخدم',
+      'remaining': 'المتبقي',
+      'days': 'يوم',
+      // Expense
+      'expenseClaims': 'مطالبات المصروفات',
+      'newClaim': 'مطالبة جديدة',
+      'newExpenseClaim': 'مطالبة مصروف جديدة',
+      'expenseType': 'نوع المصروف',
+      'amount': 'المبلغ',
+      'expenseDate': 'تاريخ المصروف',
+      'description': 'الوصف',
+      'submitExpense': 'تقديم المصروف',
+      'expenseCreated': 'تم إنشاء المصروف!',
+      'noExpenses': 'لا توجد مصروفات',
+      'createFirstExpense': 'أنشئ أول مطالبة مصروف',
+      'claimedAmount': 'المبلغ المطالب به',
+      // Salary
+      'salarySlips': 'قسائم الراتب',
+      'salarySlipDetails': 'تفاصيل قسيمة الراتب',
+      'netPay': 'صافي الراتب',
+      'earnings': 'الأرباح',
+      'deductions': 'الخصومات',
+      'totalEarnings': 'إجمالي الأرباح',
+      'totalDeductions': 'إجمالي الخصومات',
+      'grossPay': 'الإجمالي',
+      'noSalarySlips': 'لا توجد قسائم راتب',
+      'salarySlipsHere': 'ستظهر قسائم راتبك هنا',
+      // Tasks
+      'myTasks': 'مهامي',
+      'all': 'الكل',
+      'project': 'المشروع',
+      'priority': 'الأولوية',
+      'dueDate': 'تاريخ الاستحقاق',
+      'updateStatus': 'تحديث الحالة',
+      'noTasks': 'لا توجد مهام',
+      'tasksAssignedHere': 'المهام المعينة لك ستظهر هنا',
+      // Profile
+      'myProfile': 'ملفي الشخصي',
+      'employeeId': 'رقم الموظف',
+      'email': 'البريد الإلكتروني',
+      'phone': 'الهاتف',
+      'company': 'الشركة',
+      'dateOfJoining': 'تاريخ الالتحاق',
+      'employmentType': 'نوع التوظيف',
+      'reportsTo': 'يرفع إلى',
+      'submitAndTrack': 'تقديم وتتبع',
+      'viewPayroll': 'عرض الرواتب',
+      'signOut': 'تسجيل الخروج',
+      // Notifications
+      'notifications': 'الإشعارات',
+      'noNotifications': 'لا توجد إشعارات',
+      'allCaughtUp': 'أنت محدث تماماً!',
+      'notification': 'إشعار',
+      // Leave Types
+      'casualLeave': 'إجازة عادية',
+      'sickLeave': 'إجازة مرضية',
+      'earnedLeave': 'إجازة مكتسبة',
+      'leaveWithoutPay': 'إجازة بدون راتب',
+      'compensatoryOff': 'إجازة تعويضية',
+      'privilegeLeave': 'إجازة خاصة',
+      // Expense Types
+      'travel': 'سفر',
+      'foodAndBeverage': 'طعام وشراب',
+      'calls': 'مكالمات',
+      'medical': 'طبي',
+      'miscellaneous': 'متنوع',
+      'officeSupplies': 'مستلزمات مكتبية',
+      'transportation': 'نقل',
+      // Task / Status
+      'statusOpen': 'مفتوح',
+      'statusWorking': 'قيد العمل',
+      'statusPendingReview': 'قيد المراجعة',
+      'statusOverdue': 'متأخر',
+      'statusCompleted': 'مكتمل',
+      'statusCancelled': 'ملغى',
+      'statusDraft': 'مسودة',
+      'statusPending': 'معلق',
+      'statusApproved': 'موافق عليه',
+      'statusRejected': 'مرفوض',
+      'statusPresent': 'حاضر',
+      'statusAbsent': 'غائب',
+      'statusSubmitted': 'مقدم',
+      // Time
+      'justNow': 'الآن',
+      'minutesAgo': 'د مضت',
+      'hoursAgo': 'س مضت',
+      'daysAgo': 'ي مضت',
+    },
+  };
+
+  String t(String key) =>
+      _s[locale.languageCode]?[key] ?? _s['en']![key] ?? key;
+
+  // Localized leave types (display only — API uses English keys)
+  static const List<String> _leaveTypeKeys = [
+    'Casual Leave', 'Sick Leave', 'Earned Leave',
+    'Leave Without Pay', 'Compensatory Off', 'Privilege Leave',
+  ];
+  static const List<String> _leaveTypeL10nKeys = [
+    'casualLeave', 'sickLeave', 'earnedLeave',
+    'leaveWithoutPay', 'compensatoryOff', 'privilegeLeave',
+  ];
+  Map<String, String> get leaveTypeLabels {
+    return {for (var i = 0; i < _leaveTypeKeys.length; i++) _leaveTypeKeys[i]: t(_leaveTypeL10nKeys[i])};
+  }
+
+  // Localized expense types
+  static const List<String> _expenseTypeKeys = [
+    'Travel', 'Food and Beverage', 'Calls', 'Medical',
+    'Miscellaneous', 'Office Supplies', 'Transportation',
+  ];
+  static const List<String> _expenseTypeL10nKeys = [
+    'travel', 'foodAndBeverage', 'calls', 'medical',
+    'miscellaneous', 'officeSupplies', 'transportation',
+  ];
+  Map<String, String> get expenseTypeLabels {
+    return {for (var i = 0; i < _expenseTypeKeys.length; i++) _expenseTypeKeys[i]: t(_expenseTypeL10nKeys[i])};
+  }
+
+  // Localized task statuses (display only)
+  static const List<String> _taskStatusKeys = [
+    'Open', 'Working', 'Pending Review', 'Overdue', 'Completed', 'Cancelled',
+  ];
+  static const List<String> _taskStatusL10nKeys = [
+    'statusOpen', 'statusWorking', 'statusPendingReview',
+    'statusOverdue', 'statusCompleted', 'statusCancelled',
+  ];
+  Map<String, String> get taskStatusLabels {
+    return {for (var i = 0; i < _taskStatusKeys.length; i++) _taskStatusKeys[i]: t(_taskStatusL10nKeys[i])};
+  }
+
+  String localizeStatus(String? status) {
+    switch (status?.toLowerCase()) {
+      case 'open': return t('statusOpen');
+      case 'working': return t('statusWorking');
+      case 'pending review': return t('statusPendingReview');
+      case 'overdue': return t('statusOverdue');
+      case 'completed': return t('statusCompleted');
+      case 'cancelled': return t('statusCancelled');
+      case 'draft': return t('statusDraft');
+      case 'pending': case 'pending approval': return t('statusPending');
+      case 'approved': return t('statusApproved');
+      case 'rejected': return t('statusRejected');
+      case 'present': return t('statusPresent');
+      case 'absent': return t('statusAbsent');
+      case 'on leave': return t('onLeave');
+      case 'submitted': return t('statusSubmitted');
+      default: return status ?? '';
+    }
+  }
+
+  String timeAgo(String? dateStr) {
+    if (dateStr == null) return '';
+    try {
+      final diff = DateTime.now().difference(DateTime.parse(dateStr));
+      if (diff.inDays > 30) {
+        final date = DateTime.parse(dateStr);
+        final months = isArabic
+            ? ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر']
+            : ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+        return '${date.day} ${months[date.month - 1]} ${date.year}';
+      }
+      if (diff.inDays > 0) return isArabic ? '${diff.inDays} ${t("daysAgo")}' : '${diff.inDays}${t("daysAgo")}';
+      if (diff.inHours > 0) return isArabic ? '${diff.inHours} ${t("hoursAgo")}' : '${diff.inHours}${t("hoursAgo")}';
+      if (diff.inMinutes > 0) return isArabic ? '${diff.inMinutes} ${t("minutesAgo")}' : '${diff.inMinutes}${t("minutesAgo")}';
+      return t('justNow');
+    } catch (e) { return dateStr; }
+  }
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  bool isSupported(Locale locale) =>
+      ['en', 'ar'].contains(locale.languageCode);
+
+  @override
+  Future<AppLocalizations> load(Locale locale) async =>
+      AppLocalizations(locale);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
