@@ -1,5 +1,5 @@
 name: erpnext_mobile
-description: ERPNext Mobile App for Match Systems — Employee Portal
+description: Match HR — Employee Portal by Match Systems
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -27,3 +27,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/images/

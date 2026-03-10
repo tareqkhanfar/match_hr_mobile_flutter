@@ -16,7 +16,7 @@ class AppLocalizations {
   static final Map<String, Map<String, String>> _s = {
     'en': {
       // App
-      'appName': 'Match Systems',
+      'appName': 'Match HR',
       'appTagline': 'Employee Portal',
       'poweredByErpNext': 'Powered by ERPNext',
       'language': 'العربية',
@@ -192,7 +192,7 @@ class AppLocalizations {
     },
     'ar': {
       // App
-      'appName': 'ماتش سيستمز',
+      'appName': 'ماتش HR',
       'appTagline': 'بوابة الموظفين',
       'poweredByErpNext': 'مدعوم بـ ERPNext',
       'language': 'English',

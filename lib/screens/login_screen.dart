@@ -121,11 +121,11 @@ class _LoginScreenState extends State<LoginScreen> {
                       const SizedBox(height: 16),
                       // Logo area
                       Container(
-                        width: 90,
-                        height: 90,
+                        width: 100,
+                        height: 100,
                         decoration: BoxDecoration(
                           color: Colors.white,
-                          shape: BoxShape.circle,
+                          borderRadius: BorderRadius.circular(20),
                           boxShadow: [
                             BoxShadow(
                               color: AppTheme.primaryDark
@@ -135,12 +135,10 @@ class _LoginScreenState extends State<LoginScreen> {
                             )
                           ],
                         ),
-                        child: const Center(
-                          child: Icon(
-                            Icons.precision_manufacturing_rounded,
-                            size: 44,
-                            color: AppTheme.primary,
-                          ),
+                        padding: const EdgeInsets.all(10),
+                        child: Image.asset(
+                          'assets/images/logo.png',
+                          fit: BoxFit.contain,
                         ),
                       ),
                       const SizedBox(height: 16),

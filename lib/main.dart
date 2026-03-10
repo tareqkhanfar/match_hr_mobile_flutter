@@ -31,7 +31,7 @@ class MatchSystemsApp extends StatelessWidget {
       ],
       child: Consumer<LocaleProvider>(
         builder: (_, localeProvider, __) => MaterialApp(
-          title: 'Match Systems',
+          title: 'Match HR',
           theme: AppTheme.lightTheme,
           debugShowCheckedModeBanner: false,
           locale: localeProvider.locale,
@@ -111,25 +111,24 @@ class _SplashScreenState extends State<SplashScreen>
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Container(
-                                  width: 100,
-                                  height: 100,
+                                  width: 120,
+                                  height: 120,
                                   decoration: BoxDecoration(
                                       color: Colors.white,
-                                      shape: BoxShape.circle,
+                                      borderRadius: BorderRadius.circular(24),
                                       boxShadow: [
                                         BoxShadow(
                                             color: AppTheme.primaryDark
-                                                .withValues(alpha: 0.4),
-                                            blurRadius: 24,
-                                            offset: const Offset(0, 8))
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 28,
+                                            offset: const Offset(0, 10))
                                       ]),
-                                  child: const Center(
-                                      child: Icon(
-                                          Icons.precision_manufacturing_rounded,
-                                          size: 52,
-                                          color: AppTheme.primary))),
+                                  padding: const EdgeInsets.all(12),
+                                  child: Image.asset(
+                                      'assets/images/logo.png',
+                                      fit: BoxFit.contain)),
                               const SizedBox(height: 24),
-                              const Text('Match Systems',
+                              const Text('Match HR',
                                   style: TextStyle(
                                       fontSize: 34,
                                       fontWeight: FontWeight.w800,
