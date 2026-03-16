@@ -14,6 +14,8 @@ import 'tasks_screen.dart';
 import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'reports_screen.dart';
+import 'shift_screen.dart';
+import 'employee_directory_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -27,6 +29,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Map<String, dynamic> _stats = {};
   bool _loading = true;
   List<dynamic> _notifs = [];
+  int _unreadCount = 0;
 
   @override
   void initState() {
@@ -69,16 +72,20 @@ class _HomeScreenState extends State<HomeScreen> {
                 limitPageLength: 10)
             .catchError((_) async => <dynamic>[]),
         _api.getNotifications(limit: 5).catchError((_) async => <dynamic>[]),
+        _api.getUnreadNotificationsCount().catchError((_) => 0),
       ]);
-      final att = results[0];
-      _notifs = results[3];
+      final att = results[0] as List<dynamic>;
+      _notifs = results[3] as List<dynamic>;
+      _unreadCount = results[4] as int;
+      final leaveResults = results[1] as List<dynamic>;
+      final expenseResults = results[2] as List<dynamic>;
       _stats = {
         'present': att.where((a) => a['status'] == 'Present').length,
         'absent': att.where((a) => a['status'] == 'Absent').length,
         'onLeave': att.where((a) => a['status'] == 'On Leave').length,
         'halfDay': att.where((a) => a['status'] == 'Half Day').length,
-        'leaves': results[1].where((l) => l['status'] == 'Open').length,
-        'expenses': results[2].where((e) => e['status'] == 'Draft').length,
+        'leaves': leaveResults.where((l) => l['status'] == 'Open').length,
+        'expenses': expenseResults.where((e) => e['status'] == 'Draft').length,
       };
     } catch (e) {
       debugPrint('Dashboard error: $e');
@@ -196,14 +203,28 @@ class _HomeScreenState extends State<HomeScreen> {
                             ),
                           ),
                           const Spacer(),
-                          IconButton(
-                            onPressed: () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) =>
-                                        const NotificationsScreen())),
-                            icon: const Icon(Icons.notifications_outlined,
-                                color: Colors.white),
+                          Stack(
+                            children: [
+                              IconButton(
+                                onPressed: () => Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                        builder: (_) =>
+                                            const NotificationsScreen())),
+                                icon: const Icon(Icons.notifications_outlined,
+                                    color: Colors.white),
+                              ),
+                              if (_unreadCount > 0)
+                                Positioned(
+                                  right: 6, top: 6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(color: AppTheme.error, shape: BoxShape.circle),
+                                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
+                                    child: Text('$_unreadCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
+                                  ),
+                                ),
+                            ],
                           ),
                         ]),
                         const SizedBox(height: 12),
@@ -229,12 +250,12 @@ class _HomeScreenState extends State<HomeScreen> {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: GridView.count(
-                crossAxisCount: 3,
+                crossAxisCount: 4,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                mainAxisSpacing: 12,
-                crossAxisSpacing: 12,
-                childAspectRatio: 0.82,
+                mainAxisSpacing: 10,
+                crossAxisSpacing: 10,
+                childAspectRatio: 0.8,
                 children: [
                   QuickActionTile(
                       icon: Icons.fingerprint,
@@ -272,6 +293,20 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: l.t('reports'),
                       color: AppTheme.accentDark,
                       onTap: () => setState(() => _idx = 3)),
+                  QuickActionTile(
+                      icon: Icons.schedule,
+                      label: l.t('shifts'),
+                      color: AppTheme.info,
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(
+                              builder: (_) => const ShiftScreen()))),
+                  QuickActionTile(
+                      icon: Icons.people_outline,
+                      label: l.t('employeeDirectory'),
+                      color: const Color(0xFF7C4DFF),
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(
+                              builder: (_) => const EmployeeDirectoryScreen()))),
                 ],
               ),
             ),

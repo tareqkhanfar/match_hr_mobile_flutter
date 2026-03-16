@@ -16,6 +16,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   final _api = ErpNextApiService();
   bool _loading = true, _checking = false;
   List<dynamic> _log = [];
+  List<dynamic> _checkins = [];
   Map<String, dynamic>? _today;
 
   @override
@@ -32,22 +33,28 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       final now = DateTime.now();
       final monthStart =
           '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
-      final todayList = await _api.getList('Attendance',
-          fields: ['name', 'status', 'attendance_date'],
-          filters: [
-            ['employee', '=', eid],
-            ['attendance_date', '=', today]
-          ],
-          limitPageLength: 1);
+      final results = await Future.wait([
+        _api.getList('Attendance',
+            fields: ['name', 'status', 'attendance_date', 'working_hours', 'late_entry', 'early_exit', 'shift'],
+            filters: [
+              ['employee', '=', eid],
+              ['attendance_date', '=', today]
+            ],
+            limitPageLength: 1),
+        _api.getList('Attendance',
+            fields: ['name', 'status', 'attendance_date', 'working_hours', 'late_entry', 'early_exit', 'shift'],
+            filters: [
+              ['employee', '=', eid],
+              ['attendance_date', '>=', monthStart]
+            ],
+            orderBy: 'attendance_date desc',
+            limitPageLength: 31),
+        _api.getCheckinLogs(eid, fromDate: today).catchError((_) => <dynamic>[]),
+      ]);
+      final todayList = results[0];
       if (todayList.isNotEmpty) _today = todayList[0];
-      _log = await _api.getList('Attendance',
-          fields: ['name', 'status', 'attendance_date'],
-          filters: [
-            ['employee', '=', eid],
-            ['attendance_date', '>=', monthStart]
-          ],
-          orderBy: 'attendance_date desc',
-          limitPageLength: 31);
+      _log = results[1];
+      _checkins = results[2];
     } catch (e) {
       debugPrint('Attendance: $e');
     }
@@ -64,20 +71,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         'time': DateTime.now().toIso8601String()
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(
-                type == 'IN' ? l.t('checkedInSuccess') : l.t('checkedOutSuccess')),
-            backgroundColor: AppTheme.success,
-            behavior: SnackBarBehavior.floating));
+        AppSnackBar.success(context, type == 'IN' ? l.t('checkedInSuccess') : l.t('checkedOutSuccess'));
         _load();
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${l.t('error')}: $e'),
-            backgroundColor: AppTheme.error,
-            behavior: SnackBarBehavior.floating));
-      }
+      if (mounted) AppSnackBar.error(context, e);
     }
     if (mounted) setState(() => _checking = false);
   }
@@ -178,6 +176,38 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                 ]),
               ]),
             ),
+            if (!_loading && _checkins.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              SectionHeader(title: l.t('checkinLogs')),
+              ...List.generate(_checkins.length, (i) {
+                final c = _checkins[i];
+                final isIn = c['log_type'] == 'IN';
+                final time = c['time'] != null
+                    ? DateTime.tryParse(c['time'])
+                    : null;
+                final timeStr = time != null
+                    ? '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}'
+                    : '-';
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.dividerColor)),
+                  child: Row(children: [
+                    Icon(isIn ? Icons.login_rounded : Icons.logout_rounded,
+                        color: isIn ? AppTheme.success : AppTheme.accentOrange, size: 20),
+                    const SizedBox(width: 12),
+                    Text(isIn ? l.t('checkInBtn') : l.t('checkOutBtn'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const Spacer(),
+                    Text(timeStr,
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.textPrimary)),
+                  ]),
+                );
+              }),
+            ],
             const SizedBox(height: 24),
             SectionHeader(title: l.t('thisMonth')),
             if (_loading)

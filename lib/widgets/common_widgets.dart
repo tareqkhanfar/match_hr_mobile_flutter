@@ -48,31 +48,36 @@ class InfoCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.dividerColor)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                  color: (iconColor ?? AppTheme.primary).withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10)),
-              child:
-                  Icon(icon, color: iconColor ?? AppTheme.primary, size: 22)),
-          const SizedBox(height: 12),
+          Row(children: [
+            Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                    color: (iconColor ?? AppTheme.primary).withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(9)),
+                child: Icon(icon, color: iconColor ?? AppTheme.primary, size: 18)),
+          ]),
+          const Spacer(),
           Text(value,
               style: const TextStyle(
-                  fontSize: 22,
+                  fontSize: 20,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary)),
-          const SizedBox(height: 2),
+                  color: AppTheme.textPrimary),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
+          const SizedBox(height: 1),
           Text(title,
               style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
                   color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500)),
+                  fontWeight: FontWeight.w500),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis),
         ]),
       ),
     );
@@ -164,31 +169,123 @@ class QuickActionTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(10),
+        padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
             border: Border.all(color: AppTheme.dividerColor)),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
           Container(
-              padding: const EdgeInsets.all(9),
+              padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
                   gradient: LinearGradient(
                       colors: [color, color.withValues(alpha: 0.7)]),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: Colors.white, size: 22)),
-          const SizedBox(height: 7),
-          Text(label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppTheme.textPrimary),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis),
+                  borderRadius: BorderRadius.circular(10)),
+              child: Icon(icon, color: Colors.white, size: 20)),
+          const SizedBox(height: 5),
+          Flexible(
+            child: Text(label,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w600,
+                    color: AppTheme.textPrimary),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis),
+          ),
         ]),
       ),
     );
+  }
+}
+
+/// Centralized SnackBar helper — success (green), error (red with full message).
+class AppSnackBar {
+  static void success(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Row(children: [
+        const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
+      ]),
+      backgroundColor: AppTheme.success,
+      duration: const Duration(seconds: 3),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      margin: const EdgeInsets.all(12),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+
+  static void error(BuildContext context, dynamic exception) {
+    final msg = ApiErrorHelper.extract(exception);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Icon(Icons.error_outline, color: Colors.white, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(msg, style: const TextStyle(fontSize: 13))),
+      ]),
+      backgroundColor: AppTheme.error,
+      duration: const Duration(seconds: 5),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      margin: const EdgeInsets.all(12),
+      behavior: SnackBarBehavior.floating,
+      action: SnackBarAction(
+        label: '✕',
+        textColor: Colors.white,
+        onPressed: () =>
+            ScaffoldMessenger.of(context).hideCurrentSnackBar(),
+      ),
+    ));
+  }
+
+  static void info(BuildContext context, String message) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Row(children: [
+        const Icon(Icons.info_outline, color: Colors.white, size: 18),
+        const SizedBox(width: 10),
+        Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
+      ]),
+      backgroundColor: AppTheme.info,
+      duration: const Duration(seconds: 3),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      margin: const EdgeInsets.all(12),
+      behavior: SnackBarBehavior.floating,
+    ));
+  }
+}
+
+/// Extracts a clean, human-readable message from any exception type.
+class ApiErrorHelper {
+  static String extract(dynamic error) {
+    if (error == null) return 'An unexpected error occurred';
+    final raw = error.toString();
+    if (raw.isEmpty || raw == 'null') return 'An unexpected error occurred';
+
+    // Already cleaned ApiException (toString() returns message directly)
+    // But strip any remaining Python exception class prefixes
+    // e.g. "frappe.exceptions.ValidationError: Some message"
+    final colonMatch = RegExp(r'^[\w.]+Exception[:\s]+(.+)$', dotAll: true)
+        .firstMatch(raw);
+    if (colonMatch != null) return colonMatch.group(1)!.trim();
+
+    final colonMatch2 = RegExp(r'^[\w.]+Error[:\s]+(.+)$', dotAll: true)
+        .firstMatch(raw);
+    if (colonMatch2 != null) return colonMatch2.group(1)!.trim();
+
+    // Strip traceback — keep only up to first blank line or last meaningful line
+    final lines = raw.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+    if (lines.length == 1) return lines[0];
+
+    // Return first non-class line
+    for (final line in lines) {
+      if (!line.startsWith('Traceback') &&
+          !line.startsWith('File ') &&
+          !line.startsWith('frappe.') &&
+          !line.contains('  File ')) {
+        return line;
+      }
+    }
+    return lines.last;
   }
 }
 

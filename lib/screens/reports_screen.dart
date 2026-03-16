@@ -212,20 +212,19 @@ class _ReportsScreenState extends State<ReportsScreen>
             title: l.t('thisMonth'),
             child: total == 0
                 ? _noData(l)
-                : GridView.count(
-                    crossAxisCount: 2,
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
-                    childAspectRatio: 2.2,
-                    children: [
-                      _statTile(l.t('present'), present, AppTheme.success),
-                      _statTile(l.t('absent'), absent, AppTheme.error),
-                      _statTile(l.t('onLeave'), onLeave, AppTheme.info),
-                      _statTile(l.t('halfDay'), halfDay, AppTheme.warning),
-                    ],
-                  ),
+                : Column(children: [
+                    Row(children: [
+                      Expanded(child: _statTile(l.t('present'), present, AppTheme.success)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _statTile(l.t('absent'), absent, AppTheme.error)),
+                    ]),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: _statTile(l.t('onLeave'), onLeave, AppTheme.info)),
+                      const SizedBox(width: 12),
+                      Expanded(child: _statTile(l.t('halfDay'), halfDay, AppTheme.warning)),
+                    ]),
+                  ]),
           ),
           const SizedBox(height: 80),
         ]),
@@ -609,7 +608,7 @@ class _ReportsScreenState extends State<ReportsScreen>
   }
 
   Widget _statTile(String label, int value, Color color) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(12),
@@ -618,20 +617,28 @@ class _ReportsScreenState extends State<ReportsScreen>
         child: Row(children: [
           Container(
               width: 4,
-              height: 36,
+              height: 32,
               decoration: BoxDecoration(
                   color: color, borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 10),
-          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text('$value',
-                style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    color: color)),
-            Text(label,
-                style: const TextStyle(
-                    fontSize: 11, color: AppTheme.textSecondary)),
-          ]),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('$value',
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: color)),
+                Text(label,
+                    style: const TextStyle(
+                        fontSize: 11, color: AppTheme.textSecondary),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis),
+              ],
+            ),
+          ),
         ]),
       );
 }

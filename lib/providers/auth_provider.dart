@@ -8,6 +8,7 @@ class AuthProvider with ChangeNotifier {
   AuthStatus _status = AuthStatus.uninitialized;
   Map<String, dynamic>? _employee;
   String? _errorMessage;
+  String? _userEmail;
 
   AuthStatus get status => _status;
   Map<String, dynamic>? get employee => _employee;
@@ -19,6 +20,7 @@ class AuthProvider with ChangeNotifier {
   String get department => _employee?['department'] ?? '';
   String get company => _employee?['company'] ?? '';
   String? get imageUrl => _employee?['image'];
+  String get userEmail => _userEmail ?? '';
 
   Future<void> checkAuth() async {
     final loggedIn = await _api.isLoggedIn();
@@ -26,6 +28,11 @@ class AuthProvider with ChangeNotifier {
       try {
         _employee = await _api.getLoggedUser();
         _status = AuthStatus.authenticated;
+        // Fetch user email for task filtering
+        try {
+          final empInfo = await _api.getCurrentEmployeeInfo();
+          _userEmail = empInfo['user_id'] as String?;
+        } catch (_) {}
       } catch (e) {
         _status = AuthStatus.unauthenticated;
       }
@@ -44,6 +51,11 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
+        // Fetch user email for task filtering
+        try {
+          final empInfo = await _api.getCurrentEmployeeInfo();
+          _userEmail = empInfo['user_id'] as String?;
+        } catch (_) {}
         notifyListeners();
         return true;
       } else {
@@ -69,6 +81,11 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
+        // Fetch user email for task filtering
+        try {
+          final empInfo = await _api.getCurrentEmployeeInfo();
+          _userEmail = empInfo['user_id'] as String?;
+        } catch (_) {}
         notifyListeners();
         return true;
       } else {
@@ -88,6 +105,7 @@ class AuthProvider with ChangeNotifier {
   Future<void> logout() async {
     await _api.logout();
     _employee = null;
+    _userEmail = null;
     _status = AuthStatus.unauthenticated;
     notifyListeners();
   }

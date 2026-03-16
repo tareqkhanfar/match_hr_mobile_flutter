@@ -30,7 +30,9 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       final eid = context.read<AuthProvider>().employeeId;
       final results = await Future.wait([
         _api.getExpenseClaims(eid),
-        _api.getExpenseClaimTypes().catchError((_) => <String>[]),
+        _api.getExpenseClaimTypesHrms().then((list) =>
+            list.map((e) => (e['name'] ?? e).toString()).toList()
+        ).catchError((_) => _api.getExpenseClaimTypes()),
       ]);
       _expenses = results[0];
       _expenseTypes = List<String>.from(results[1]);
@@ -133,8 +135,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
       String? type, String amount, String desc, DateTime date) async {
     final l = AppLocalizations.of(context);
     if (type == null || amount.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.t('fillRequired'))));
+      AppSnackBar.info(context, l.t('fillRequired'));
       return;
     }
     Navigator.pop(context);
@@ -153,18 +154,11 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
         ]
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(l.t('expenseCreated')),
-            backgroundColor: AppTheme.success,
-            behavior: SnackBarBehavior.floating));
+        AppSnackBar.success(context, l.t('expenseCreated'));
         _load();
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${l.t('error')}: $e'),
-            backgroundColor: AppTheme.error));
-      }
+      if (mounted) AppSnackBar.error(context, e);
     }
   }
 
@@ -250,7 +244,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                               fontSize: 13,
                                               color: AppTheme.textSecondary)),
                                       Text(
-                                          '\$${DateHelper.formatCurrency(e['total_claimed_amount'])}',
+                                          '${DateHelper.formatCurrency(e['total_claimed_amount'])} JOD',
                                           style: const TextStyle(
                                               fontSize: 18,
                                               fontWeight: FontWeight.w700)),

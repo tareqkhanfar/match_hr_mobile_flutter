@@ -58,18 +58,11 @@ class _TasksScreenState extends State<TasksScreen> {
     try {
       await _api.updateDoc('Task', name, {'status': status});
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${l.t('updateStatus')}: ${l.localizeStatus(status)}'),
-            backgroundColor: AppTheme.success,
-            behavior: SnackBarBehavior.floating));
+        AppSnackBar.success(context, '${l.t('updateStatus')}: ${l.localizeStatus(status)}');
         _load();
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${l.t('error')}: $e'),
-            backgroundColor: AppTheme.error));
-      }
+      if (mounted) AppSnackBar.error(context, e);
     }
   }
 

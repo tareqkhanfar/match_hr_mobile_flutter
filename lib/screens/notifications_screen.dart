@@ -31,11 +31,43 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
+  Future<void> _markAllRead() async {
+    try {
+      await _api.markAllNotificationsAsRead();
+      _load();
+    } catch (e) {
+      debugPrint('Mark all read: $e');
+    }
+  }
+
+  Future<void> _markRead(String name, int index) async {
+    try {
+      await _api.markNotificationAsRead(name);
+      setState(() {
+        _notifs[index] = {..._notifs[index] as Map<String, dynamic>, 'read': 1};
+      });
+    } catch (e) {
+      debugPrint('Mark read: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final hasUnread = _notifs.any((n) => n['read'] != 1);
     return Scaffold(
-      appBar: AppBar(title: Text(l.t('notifications'))),
+      appBar: AppBar(
+        title: Text(l.t('notifications')),
+        actions: [
+          if (hasUnread)
+            TextButton.icon(
+              onPressed: _markAllRead,
+              icon: const Icon(Icons.done_all, color: Colors.white, size: 18),
+              label: Text(l.t('markAllRead'),
+                  style: const TextStyle(color: Colors.white, fontSize: 12)),
+            ),
+        ],
+      ),
       body: RefreshIndicator(
         onRefresh: _load,
         child: _loading
@@ -94,6 +126,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                   decoration: const BoxDecoration(
                                       color: AppTheme.info,
                                       shape: BoxShape.circle))
+                              : null,
+                          onTap: !read
+                              ? () => _markRead(n['name'] ?? '', i)
                               : null,
                         ),
                       );

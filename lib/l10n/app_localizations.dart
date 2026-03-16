@@ -127,6 +127,9 @@ class AppLocalizations {
       'totalEarnings': 'Total Earnings',
       'totalDeductions': 'Total Deductions',
       'grossPay': 'Gross',
+      'totalWorkingDays': 'Working Days',
+      'paymentDays': 'Payment Days',
+      'absentDays': 'Absent Days',
       'noSalarySlips': 'No Salary Slips',
       'salarySlipsHere': 'Your salary slips will appear here',
       // Tasks
@@ -184,6 +187,58 @@ class AppLocalizations {
       'statusPresent': 'Present',
       'statusAbsent': 'Absent',
       'statusSubmitted': 'Submitted',
+      // Shifts
+      'shifts': 'Shifts',
+      'myShifts': 'My Shifts',
+      'currentShift': 'Current Shift',
+      'shiftSchedule': 'Shift Schedule',
+      'noShifts': 'No Shifts Assigned',
+      'shiftsWillAppear': 'Your shift assignments will appear here',
+      'shiftType': 'Shift Type',
+      'startTime': 'Start Time',
+      'endTime': 'End Time',
+      'startDate': 'Start Date',
+      'endDate': 'End Date',
+      // Employee Directory
+      'employeeDirectory': 'Employee Directory',
+      'searchEmployees': 'Search employees...',
+      'allEmployees': 'All Employees',
+      'noEmployeesFound': 'No Employees Found',
+      // Employee Advance
+      'advances': 'Advances',
+      'employeeAdvances': 'Employee Advances',
+      'advanceAmount': 'Advance Amount',
+      'paidAmount': 'Paid Amount',
+      'purpose': 'Purpose',
+      'noAdvances': 'No Advances',
+      'advancesWillAppear': 'Your advances will appear here',
+      // Checkin
+      'checkinLogs': 'Checkin Logs',
+      'workingHours': 'Working Hours',
+      'lateEntry': 'Late Entry',
+      'earlyExit': 'Early Exit',
+      'shift': 'Shift',
+      'workFromHome': 'Work From Home',
+      // Holidays
+      'holidays': 'Holidays',
+      'holidayCalendar': 'Holiday Calendar',
+      'weeklyOff': 'Weekly Off',
+      // Notifications
+      'markAllRead': 'Mark All Read',
+      'unread': 'Unread',
+      // General
+      'currency': 'JOD',
+      'noEmployeeLinked': 'No employee profile linked to this account',
+      'active': 'Active',
+      'inactive': 'Inactive',
+      'approved': 'Approved',
+      'rejected': 'Rejected',
+      'unpaid': 'Unpaid',
+      'paid': 'Paid',
+      'claimed': 'Claimed',
+      'returned': 'Returned',
+      'submitted': 'Submitted',
+      'more': 'More',
       // Time
       'justNow': 'Just now',
       'minutesAgo': 'm ago',
@@ -303,6 +358,9 @@ class AppLocalizations {
       'totalEarnings': 'إجمالي الأرباح',
       'totalDeductions': 'إجمالي الخصومات',
       'grossPay': 'الإجمالي',
+      'totalWorkingDays': 'أيام العمل',
+      'paymentDays': 'أيام الدفع',
+      'absentDays': 'أيام الغياب',
       'noSalarySlips': 'لا توجد قسائم راتب',
       'salarySlipsHere': 'ستظهر قسائم راتبك هنا',
       // Tasks
@@ -360,6 +418,58 @@ class AppLocalizations {
       'statusPresent': 'حاضر',
       'statusAbsent': 'غائب',
       'statusSubmitted': 'مقدم',
+      // Shifts
+      'shifts': 'الورديات',
+      'myShifts': 'وردياتي',
+      'currentShift': 'الوردية الحالية',
+      'shiftSchedule': 'جدول الورديات',
+      'noShifts': 'لا يوجد ورديات',
+      'shiftsWillAppear': 'ستظهر ورديات العمل الخاصة بك هنا',
+      'shiftType': 'نوع الوردية',
+      'startTime': 'وقت البدء',
+      'endTime': 'وقت الانتهاء',
+      'startDate': 'تاريخ البدء',
+      'endDate': 'تاريخ الانتهاء',
+      // Employee Directory
+      'employeeDirectory': 'دليل الموظفين',
+      'searchEmployees': 'البحث عن موظفين...',
+      'allEmployees': 'جميع الموظفين',
+      'noEmployeesFound': 'لم يتم العثور على موظفين',
+      // Employee Advance
+      'advances': 'السلف',
+      'employeeAdvances': 'سلف الموظفين',
+      'advanceAmount': 'مبلغ السلفة',
+      'paidAmount': 'المبلغ المدفوع',
+      'purpose': 'الغرض',
+      'noAdvances': 'لا يوجد سلف',
+      'advancesWillAppear': 'ستظهر السلف الخاصة بك هنا',
+      // Checkin
+      'checkinLogs': 'سجلات الحضور',
+      'workingHours': 'ساعات العمل',
+      'lateEntry': 'دخول متأخر',
+      'earlyExit': 'خروج مبكر',
+      'shift': 'الوردية',
+      'workFromHome': 'عمل من المنزل',
+      // Holidays
+      'holidays': 'العطل',
+      'holidayCalendar': 'تقويم العطل',
+      'weeklyOff': 'عطلة أسبوعية',
+      // Notifications
+      'markAllRead': 'تحديد الكل كمقروء',
+      'unread': 'غير مقروءة',
+      // General
+      'currency': 'د.أ',
+      'noEmployeeLinked': 'لا يوجد ملف موظف مرتبط بهذا الحساب',
+      'active': 'نشط',
+      'inactive': 'غير نشط',
+      'approved': 'تمت الموافقة',
+      'rejected': 'مرفوض',
+      'unpaid': 'غير مدفوع',
+      'paid': 'مدفوع',
+      'claimed': 'مطالب به',
+      'returned': 'مسترجع',
+      'submitted': 'مقدم',
+      'more': 'المزيد',
       // Time
       'justNow': 'الآن',
       'minutesAgo': 'د مضت',
@@ -424,7 +534,14 @@ class AppLocalizations {
       case 'present': return t('statusPresent');
       case 'absent': return t('statusAbsent');
       case 'on leave': return t('onLeave');
-      case 'submitted': return t('statusSubmitted');
+      case 'submitted': return t('submitted');
+      case 'work from home': return t('workFromHome');
+      case 'unpaid': return t('unpaid');
+      case 'paid': return t('paid');
+      case 'claimed': return t('claimed');
+      case 'returned': return t('returned');
+      case 'active': return t('active');
+      case 'inactive': return t('inactive');
       default: return status ?? '';
     }
   }

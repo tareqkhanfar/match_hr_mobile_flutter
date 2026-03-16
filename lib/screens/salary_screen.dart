@@ -82,13 +82,27 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 14)),
                   Text(
-                      '\$${DateHelper.formatCurrency(slip['net_pay'])}',
+                      '${DateHelper.formatCurrency(slip['net_pay'])} JOD',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 32,
                           fontWeight: FontWeight.w800)),
                 ]),
               ),
+              const SizedBox(height: 16),
+              if (slip['start_date'] != null || slip['end_date'] != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+                    Text('${DateHelper.formatDate(slip['start_date'])} — ${DateHelper.formatDate(slip['end_date'])}',
+                        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                  ]),
+                ),
+              Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [
+                _statCol(l.t('totalWorkingDays'), '${slip['total_working_days'] ?? '-'}'),
+                _statCol(l.t('paymentDays'), '${slip['payment_days'] ?? '-'}'),
+                _statCol(l.t('absentDays'), '${(slip['absent_days'] ?? 0)}'),
+              ]),
               const SizedBox(height: 24),
               Text(l.t('earnings'),
                   style: const TextStyle(
@@ -118,6 +132,14 @@ class _SalaryScreenState extends State<SalaryScreen> {
     }
   }
 
+  Widget _statCol(String label, String value) => Column(children: [
+        Text(value,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+        const SizedBox(height: 2),
+        Text(label,
+            style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
+      ]);
+
   Widget _row(String label, dynamic amount, bool earn, {bool bold = false}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -127,7 +149,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   fontSize: 14,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
           Text(
-              '${earn ? '+' : '-'}\$${DateHelper.formatCurrency(amount)}',
+              '${earn ? '+' : '-'}${DateHelper.formatCurrency(amount)} JOD',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
@@ -184,7 +206,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                                             fontWeight: FontWeight.w600)),
                                     const SizedBox(height: 4),
                                     Text(
-                                        '${l.t('grossPay')}: \$${DateHelper.formatCurrency(s['gross_pay'])}',
+                                        '${l.t('grossPay')}: ${DateHelper.formatCurrency(s['gross_pay'])} JOD',
                                         style: const TextStyle(
                                             fontSize: 12,
                                             color: AppTheme.textSecondary)),
@@ -194,7 +216,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                      '\$${DateHelper.formatCurrency(s['net_pay'])}',
+                                      '${DateHelper.formatCurrency(s['net_pay'])} JOD',
                                       style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w800)),

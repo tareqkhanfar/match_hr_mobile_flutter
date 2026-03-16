@@ -18,7 +18,7 @@ class _LeaveScreenState extends State<LeaveScreen>
   late TabController _tab;
   bool _loading = true;
   List<dynamic> _apps = [];
-  List<dynamic> _bals = [];
+  Map<String, dynamic> _balanceMap = {};
   List<String> _leaveTypes = [];
 
   @override
@@ -47,21 +47,12 @@ class _LeaveScreenState extends State<LeaveScreen>
             filters: [['employee', '=', eid]],
             orderBy: 'posting_date desc',
             limitPageLength: 30),
-        _api.getList('Leave Allocation',
-            fields: [
-              'name', 'leave_type', 'total_leaves_allocated',
-              'new_leaves_allocated', 'unused_leaves'
-            ],
-            filters: [
-              ['employee', '=', eid],
-              ['docstatus', '=', 1]
-            ],
-            limitPageLength: 20),
-        _api.getLeaveTypes().catchError((_) => <String>[]),
+        _api.getLeaveBalanceMap(eid).catchError((_) => <String, dynamic>{}),
+        _api.getLeaveTypesHrms(eid, date: DateTime.now().toIso8601String().split('T')[0]).catchError((_) => <String>[]),
       ]);
-      _apps = r[0];
-      _bals = r[1];
-      _leaveTypes = List<String>.from(r[2]);
+      _apps = r[0] as List<dynamic>;
+      _balanceMap = Map<String, dynamic>.from(r[1] as Map);
+      _leaveTypes = List<String>.from(r[2] as Iterable);
     } catch (e) {
       debugPrint('Leave: $e');
     }
@@ -188,8 +179,7 @@ class _LeaveScreenState extends State<LeaveScreen>
       String? reason}) async {
     final l = AppLocalizations.of(context);
     if (leaveType == null || from == null || to == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(l.t('fillRequired'))));
+      AppSnackBar.info(context, l.t('fillRequired'));
       return;
     }
     Navigator.pop(context);
@@ -201,21 +191,15 @@ class _LeaveScreenState extends State<LeaveScreen>
         'to_date': to.toIso8601String().split('T')[0],
         'half_day': half ? 1 : 0,
         'description': reason ?? '',
-        'status': 'Open'
+        'status': 'Open',
+        'posting_date': DateTime.now().toIso8601String().split('T')[0],
       });
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text(l.t('leaveSubmitted')),
-            backgroundColor: AppTheme.success,
-            behavior: SnackBarBehavior.floating));
+        AppSnackBar.success(context, l.t('leaveSubmitted'));
         _load();
       }
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('${l.t('error')}: $e'),
-            backgroundColor: AppTheme.error));
-      }
+      if (mounted) AppSnackBar.error(context, e);
     }
   }
 
@@ -308,66 +292,64 @@ class _LeaveScreenState extends State<LeaveScreen>
           onRefresh: _load,
           child: _loading
               ? const Center(child: CircularProgressIndicator())
-              : _bals.isEmpty
+              : _balanceMap.isEmpty
                   ? EmptyState(
                       icon: Icons.pie_chart,
                       title: l.t('noAllocations'),
                       subtitle: l.t('leaveBalanceHere'))
-                  : ListView.builder(
+                  : ListView(
                       padding: const EdgeInsets.all(16),
-                      itemCount: _bals.length,
-                      itemBuilder: (_, i) {
-                        final b = _bals[i];
-                        final alloc = double.tryParse(
-                                b['total_leaves_allocated']?.toString() ??
-                                    '0') ??
-                            0;
-                        final unused = double.tryParse(
-                                b['unused_leaves']?.toString() ?? '0') ??
-                            0;
-                        final used = alloc - unused;
-                        final prog = alloc > 0 ? used / alloc : 0.0;
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppTheme.dividerColor)),
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(b['leave_type'] ?? 'Leave',
-                                    style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700)),
-                                const SizedBox(height: 14),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: LinearProgressIndicator(
-                                      value: prog.clamp(0.0, 1.0),
-                                      minHeight: 8,
-                                      backgroundColor: AppTheme.surface,
-                                      valueColor: AlwaysStoppedAnimation(
-                                          prog > 0.8
-                                              ? AppTheme.error
-                                              : AppTheme.primary)),
-                                ),
-                                const SizedBox(height: 12),
-                                Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      _bstat(l.t('allocated'),
-                                          alloc.toStringAsFixed(0)),
-                                      _bstat(l.t('used'),
-                                          used.toStringAsFixed(0)),
-                                      _bstat(l.t('remaining'),
-                                          unused.toStringAsFixed(0)),
-                                    ]),
-                              ]),
-                        );
-                      }),
+                      children: [
+                        ..._balanceMap.entries.map((entry) {
+                          final type = entry.key;
+                          final data = entry.value as Map<String, dynamic>;
+                          final alloc = (data['allocated_leaves'] as num?)?.toDouble() ?? 0;
+                          final balance = (data['balance_leaves'] as num?)?.toDouble() ?? 0;
+                          final used = alloc - balance;
+                          final prog = alloc > 0 ? (used / alloc).clamp(0.0, 1.0) : 0.0;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(18),
+                            decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(color: AppTheme.dividerColor)),
+                            child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(type,
+                                      style: const TextStyle(
+                                          fontSize: 15,
+                                          fontWeight: FontWeight.w700)),
+                                  const SizedBox(height: 14),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                        value: prog,
+                                        minHeight: 8,
+                                        backgroundColor: AppTheme.surface,
+                                        valueColor: AlwaysStoppedAnimation(
+                                            prog > 0.8
+                                                ? AppTheme.error
+                                                : AppTheme.primary)),
+                                  ),
+                                  const SizedBox(height: 12),
+                                  Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        _bstat(l.t('allocated'),
+                                            alloc.toStringAsFixed(0)),
+                                        _bstat(l.t('used'),
+                                            used.toStringAsFixed(0)),
+                                        _bstat(l.t('remaining'),
+                                            balance.toStringAsFixed(0)),
+                                      ]),
+                                ]),
+                          );
+                        }),
+                      ],
+                    ),
         ),
       ]),
     );

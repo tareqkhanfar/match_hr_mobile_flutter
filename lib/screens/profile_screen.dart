@@ -8,6 +8,9 @@ import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
 import 'expense_screen.dart';
 import 'salary_screen.dart';
+import 'shift_screen.dart';
+import 'advance_screen.dart';
+import 'employee_directory_screen.dart';
 import 'login_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
@@ -193,6 +196,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       () => Navigator.push(context,
                           MaterialPageRoute(builder: (_) => const SalaryScreen()))),
                   const Divider(height: 1),
+                  _menu(Icons.schedule, l.t('shifts'), l.t('shiftSchedule'),
+                      () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const ShiftScreen()))),
+                  const Divider(height: 1),
+                  _menu(Icons.money, l.t('advances'), l.t('employeeAdvances'),
+                      () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const AdvanceScreen()))),
+                  const Divider(height: 1),
+                  _menu(Icons.people_outline, l.t('employeeDirectory'), l.t('allEmployees'),
+                      () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const EmployeeDirectoryScreen()))),
+                  const Divider(height: 1),
                   _menu(Icons.logout_rounded, l.t('logout'), l.t('signOut'),
                       _logout,
                       red: true),
@@ -200,7 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
             ),
             const SizedBox(height: 32),
-            const Text('Match Systems v1.0.0',
+            const Text('Match HR v1.0.0',
                 style: TextStyle(fontSize: 12, color: AppTheme.textLight)),
             Text(l.t('poweredByErpNext'),
                 style: const TextStyle(
