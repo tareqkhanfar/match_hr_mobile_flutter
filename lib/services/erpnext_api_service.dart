@@ -1,12 +1,14 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 // =============================================================================
 // ERPNext API Service — Singleton
-// Connects to ERPNext 15 + HRMS module
-// Base URL: https://volttest.matchprosys.com (static)
+// Connects to ERPNext 16 + HRMS via match_hr.api.mobile wrapper
 // Auth: session cookie (username/password) OR token (api_key:api_secret)
+// All match_hr.api.mobile.* endpoints return:
+//   {success: true/false, data: ..., message_en: ..., message_ar: ...}
 // =============================================================================
 
 class ErpNextApiService {
@@ -15,7 +17,7 @@ class ErpNextApiService {
   factory ErpNextApiService() => _instance;
   ErpNextApiService._internal();
 
-  static const String _baseUrl = 'https://volttest.matchprosys.com';
+  static const String _baseUrl = 'https://test2.matchprosys.com';
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
@@ -37,44 +39,47 @@ class ErpNextApiService {
   // AUTH METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Initialize from secure storage (call on app start).
   Future<void> init() async {
     _apiKey = await _storage.read(key: 'api_key');
     _apiSecret = await _storage.read(key: 'api_secret');
     _sessionCookie = await _storage.read(key: 'session_cookie');
   }
 
-  /// Check whether we have stored credentials.
   Future<bool> isLoggedIn() async {
     await init();
     return (_sessionCookie != null || (_apiKey != null && _apiSecret != null));
   }
 
-  /// Login with username/password via `POST /api/method/login`.
-  /// Returns `{success: true, user: {...}}` or `{success: false, message: ...}`.
+  /// Login via match_hr mobile wrapper.
   Future<Map<String, dynamic>> login(String username, String password) async {
     final response = await http.post(
-      Uri.parse('$_baseUrl/api/method/login'),
+      Uri.parse('$_baseUrl/api/method/match_hr.api.mobile.auth.login'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'usr': username, 'pwd': password}),
     );
-    if (response.statusCode == 200) {
-      final cookies = response.headers['set-cookie'];
-      if (cookies != null) {
-        _sessionCookie = cookies;
-        await _storage.write(key: 'session_cookie', value: cookies);
-      }
+    // Save session cookie regardless of envelope
+    final cookies = response.headers['set-cookie'];
+    if (cookies != null) {
+      _sessionCookie = cookies;
+      await _storage.write(key: 'session_cookie', value: cookies);
+    }
+    final body = _parseJson(response);
+    final envelope = body['message'] ?? body;
+    if (envelope['success'] == true) {
       await _storage.write(key: 'username', value: username);
       _clearCaches();
-      _currentUser = await getLoggedUser();
+      _currentUser = envelope['data'];
       return {'success': true, 'user': _currentUser};
     } else {
-      final body = jsonDecode(response.body);
-      return {'success': false, 'message': body['message'] ?? 'Login failed'};
+      return {
+        'success': false,
+        'message_en': envelope['message_en'] ?? 'Login failed',
+        'message_ar': envelope['message_ar'] ?? 'فشل تسجيل الدخول',
+      };
     }
   }
 
-  /// Login with API key/secret via `Authorization: token api_key:api_secret`.
+  /// Login with API key/secret.
   Future<Map<String, dynamic>> loginWithApiKeys(
       String apiKey, String apiSecret) async {
     _apiKey = apiKey;
@@ -86,17 +91,17 @@ class ErpNextApiService {
       _currentUser = await getLoggedUser();
       return {'success': true, 'user': _currentUser};
     } catch (e) {
-      return {'success': false, 'message': 'Invalid API credentials'};
+      return {
+        'success': false,
+        'message_en': 'Invalid API credentials',
+        'message_ar': 'بيانات API غير صالحة',
+      };
     }
   }
 
-  /// Logout: call server, then wipe local state.
   Future<void> logout() async {
     try {
-      await http.post(
-        Uri.parse('$_baseUrl/api/method/logout'),
-        headers: _getHeaders(),
-      );
+      await _callMobile('auth.logout');
     } catch (_) {}
     await _storage.deleteAll();
     _apiKey = null;
@@ -129,46 +134,88 @@ class ErpNextApiService {
     return headers;
   }
 
-  /// HTTP GET with optional query parameters.
+  void _logRequest(String method, Uri uri, {dynamic body}) {
+    debugPrint('┌── API $method ──────────────────────────────');
+    debugPrint('│ URL: $uri');
+    if (body != null) debugPrint('│ BODY: $body');
+  }
+
+  void _logResponse(String method, Uri uri, http.Response response) {
+    final status = response.statusCode;
+    final tag = status >= 200 && status < 300 ? '✓' : '✗';
+    debugPrint('│ $tag STATUS: $status');
+    final preview = response.body.length > 500
+        ? '${response.body.substring(0, 500)}...'
+        : response.body;
+    debugPrint('│ RESPONSE: $preview');
+    debugPrint('└─────────────────────────────────────────────');
+  }
+
   Future<dynamic> get(String endpoint, {Map<String, String>? params}) async {
     final uri =
         Uri.parse('$_baseUrl$endpoint').replace(queryParameters: params);
+    _logRequest('GET', uri);
     final response = await http.get(uri, headers: _getHeaders());
+    _logResponse('GET', uri, response);
     return _handleResponse(response);
   }
 
-  /// HTTP POST with optional JSON body.
   Future<dynamic> post(String endpoint, {Map<String, dynamic>? body}) async {
+    final uri = Uri.parse('$_baseUrl$endpoint');
+    _logRequest('POST', uri, body: body);
     final response = await http.post(
-      Uri.parse('$_baseUrl$endpoint'),
+      uri,
       headers: _getHeaders(),
       body: body != null ? jsonEncode(body) : null,
     );
+    _logResponse('POST', uri, response);
     return _handleResponse(response);
   }
 
-  /// HTTP PUT with optional JSON body.
   Future<dynamic> put(String endpoint, {Map<String, dynamic>? body}) async {
+    final uri = Uri.parse('$_baseUrl$endpoint');
+    _logRequest('PUT', uri, body: body);
     final response = await http.put(
-      Uri.parse('$_baseUrl$endpoint'),
+      uri,
       headers: _getHeaders(),
       body: body != null ? jsonEncode(body) : null,
     );
+    _logResponse('PUT', uri, response);
     return _handleResponse(response);
   }
 
-  /// HTTP DELETE.
   Future<dynamic> delete(String endpoint) async {
+    final uri = Uri.parse('$_baseUrl$endpoint');
+    _logRequest('DELETE', uri);
     final response = await http.delete(
-      Uri.parse('$_baseUrl$endpoint'),
+      uri,
       headers: _getHeaders(),
     );
+    _logResponse('DELETE', uri, response);
     return _handleResponse(response);
   }
 
-  /// Parse response. 2xx -> decoded JSON. 401/403 -> session error.
-  /// Other errors -> extract human-readable message from exception field
-  /// and/or _server_messages.
+  /// Calls a match_hr.api.mobile.* method and unwraps the standard envelope.
+  /// Returns the `data` field on success, throws [ApiException] on failure.
+  Future<dynamic> _callMobile(String method, {Map<String, dynamic>? body}) async {
+    final res = await post(
+      '/api/method/match_hr.api.mobile.$method',
+      body: body,
+    );
+    final envelope = res['message'] ?? res;
+    if (envelope is Map && envelope['success'] == true) {
+      return envelope['data'];
+    } else if (envelope is Map && envelope['success'] == false) {
+      throw ApiException(
+        envelope['message_en']?.toString() ?? 'Request failed',
+        messageAr: envelope['message_ar']?.toString(),
+      );
+    }
+    // Non-envelope response (shouldn't happen, but be safe)
+    return envelope;
+  }
+
+  /// Parse raw Frappe/ERPNext response (for non-mobile endpoints).
   dynamic _handleResponse(http.Response response) {
     if (response.statusCode >= 200 && response.statusCode < 300) {
       return response.body.isNotEmpty
@@ -177,49 +224,95 @@ class ErpNextApiService {
     } else if (response.statusCode == 401 || response.statusCode == 403) {
       throw ApiException(
         'Session expired. Please login again.',
+        messageAr: 'انتهت الجلسة. يرجى تسجيل الدخول مجدداً.',
         statusCode: response.statusCode,
       );
     } else {
-      String msg = 'Request failed';
+      String msgEn = _httpStatusMessage(response.statusCode);
+      String? msgAr;
       if (response.body.isNotEmpty) {
         try {
           final body = jsonDecode(response.body);
-          // ERPNext validation errors come in 'exception' field
-          final raw = body['exception']?.toString() ??
-              body['message']?.toString() ??
-              body['exc']?.toString() ??
-              '';
-          // Strip exception class prefix e.g. "frappe.exceptions.ValidationError: ..."
-          final colonIdx = raw.indexOf(': ');
-          if (colonIdx >= 0 && colonIdx < 80) {
-            msg = raw.substring(colonIdx + 2).trim();
-          } else if (raw.isNotEmpty) {
-            msg = raw.split('\n').first.trim();
-          }
-          // Check _server_messages for friendlier text
-          if (body['_server_messages'] != null) {
-            try {
-              final smsgs = jsonDecode(body['_server_messages'] as String);
-              if (smsgs is List && smsgs.isNotEmpty) {
-                final first = jsonDecode(smsgs[0] as String);
-                if (first['message'] != null) {
-                  msg = first['message'].toString();
+          // Check if it's a match_hr envelope
+          final envelope = body['message'];
+          if (envelope is Map && envelope.containsKey('success')) {
+            msgEn = envelope['message_en']?.toString() ?? msgEn;
+            msgAr = envelope['message_ar']?.toString();
+          } else {
+            // Fallback: parse legacy Frappe error format
+            if (body['_server_messages'] != null) {
+              try {
+                final raw = body['_server_messages'];
+                final list = raw is String ? jsonDecode(raw) : raw;
+                if (list is List && list.isNotEmpty) {
+                  final first = list[0] is String ? jsonDecode(list[0]) : list[0];
+                  final text = first['message']?.toString() ?? '';
+                  if (text.isNotEmpty) {
+                    if (_isArabicText(text)) {
+                      msgAr = text;
+                    } else {
+                      msgEn = text;
+                    }
+                  }
                 }
+              } catch (_) {}
+            }
+            if (body['exception'] != null) {
+              final clean = _stripClassPrefix(body['exception'].toString());
+              if (_isArabicText(clean)) {
+                msgAr ??= clean;
+              } else if (clean.isNotEmpty) {
+                msgEn = clean;
               }
-            } catch (_) {}
+            }
+            if (body['exc_type'] != null && msgEn == _httpStatusMessage(response.statusCode)) {
+              msgEn = body['exc_type'].toString().replaceAllMapped(
+                  RegExp(r'([A-Z])'), (m) => ' ${m[0]}').trim();
+            }
           }
         } catch (_) {}
       }
-      throw ApiException(msg, statusCode: response.statusCode);
+      throw ApiException(msgEn, messageAr: msgAr, statusCode: response.statusCode);
+    }
+  }
+
+  dynamic _parseJson(http.Response response) {
+    return response.body.isNotEmpty ? jsonDecode(response.body) : {};
+  }
+
+  static String _stripClassPrefix(String raw) {
+    for (final line in raw.split('\n').reversed) {
+      final t = line.trim();
+      if (t.isEmpty || t.startsWith('File ') || t.startsWith('Traceback')) continue;
+      final idx = t.indexOf(': ');
+      if (idx > 0 && idx < 80 && t.substring(0, idx).contains('.')) {
+        return t.substring(idx + 2).trim();
+      }
+      return t;
+    }
+    return raw.split('\n').first.trim();
+  }
+
+  static bool _isArabicText(String text) =>
+      RegExp(r'[\u0600-\u06FF]').hasMatch(text);
+
+  static String _httpStatusMessage(int code) {
+    switch (code) {
+      case 400: return 'Bad request';
+      case 403: return 'Access denied';
+      case 404: return 'Record not found';
+      case 409: return 'Conflict — record already exists';
+      case 417: return 'Validation error';
+      case 429: return 'Too many requests — please wait';
+      case 500: return 'Server error';
+      default:  return 'Request failed (HTTP $code)';
     }
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
-  // GENERIC RESOURCE HELPERS
+  // GENERIC RESOURCE HELPERS (raw Frappe — used by screens that need get_list)
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `GET /api/method/frappe.client.get_list` — returns `{message: [...]}`.
-  /// Uses GET with query parameters (the working approach for this server).
   Future<List<dynamic>> getList(
     String doctype, {
     List<String>? fields,
@@ -228,110 +321,87 @@ class ErpNextApiService {
     int? limitStart,
     int? limitPageLength,
   }) async {
-    final params = <String, String>{'doctype': doctype};
-    if (fields != null) params['fields'] = jsonEncode(fields);
-    if (filters != null) params['filters'] = jsonEncode(filters);
-    if (orderBy != null) params['order_by'] = orderBy;
-    if (limitStart != null) params['limit_start'] = limitStart.toString();
-    if (limitPageLength != null) {
-      params['limit_page_length'] = limitPageLength.toString();
-    }
-    final res =
-        await get('/api/method/frappe.client.get_list', params: params);
-    return res['message'] ?? res['data'] ?? [];
+    final body = <String, dynamic>{'doctype': doctype};
+    if (fields != null) body['fields'] = fields;
+    if (filters != null) body['filters'] = filters;
+    if (orderBy != null) body['order_by'] = orderBy;
+    if (limitStart != null) body['limit_start'] = limitStart;
+    if (limitPageLength != null) body['limit_page_length'] = limitPageLength;
+    final data = await _callMobile('doc.get_list', body: body);
+    if (data is List) return data;
+    return [];
   }
 
-  /// `GET /api/resource/{doctype}/{name}` — returns `{data: {...}}`.
-  /// Name is URL-encoded (Arabic employee IDs, etc.).
   Future<Map<String, dynamic>> getDoc(String doctype, String name) async {
-    final encodedName = Uri.encodeComponent(name);
-    final res = await get('/api/resource/$doctype/$encodedName');
-    return res['data'] ?? res;
+    final data = await _callMobile('doc.get_doc', body: {
+      'doctype': doctype,
+      'name': name,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/resource/{doctype}` — create a new document.
   Future<Map<String, dynamic>> createDoc(
       String doctype, Map<String, dynamic> data) async {
-    final res = await post('/api/resource/$doctype', body: data);
-    return res['data'] ?? res;
+    final result = await _callMobile('doc.create_doc', body: {
+      'doctype': doctype,
+      'data': data,
+    });
+    return result is Map<String, dynamic> ? result : {};
   }
 
-  /// `PUT /api/resource/{doctype}/{name}` — update an existing document.
   Future<Map<String, dynamic>> updateDoc(
       String doctype, String name, Map<String, dynamic> data) async {
-    final encodedName = Uri.encodeComponent(name);
-    final res = await put('/api/resource/$doctype/$encodedName', body: data);
-    return res['data'] ?? res;
+    final result = await _callMobile('doc.update_doc', body: {
+      'doctype': doctype,
+      'name': name,
+      'data': data,
+    });
+    return result is Map<String, dynamic> ? result : {};
   }
 
-  /// `DELETE /api/resource/{doctype}/{name}` — delete a document.
   Future<dynamic> deleteDoc(String doctype, String name) async {
     final encodedName = Uri.encodeComponent(name);
     return await delete('/api/resource/$doctype/$encodedName');
-  }
-
-  /// Call any server method via `POST /api/method/{method}`.
-  Future<Map<String, dynamic>> callMethod(
-      String method, Map<String, dynamic> args) async {
-    return await post('/api/method/$method', body: args);
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // EMPLOYEE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Get the current logged-in user's employee record.
-  /// Fetches from Employee getList; falls back to auth endpoint.
   Future<Map<String, dynamic>> getLoggedUser() async {
-    final res = await get('/api/method/frappe.client.get_list', params: {
-      'doctype': 'Employee',
-      'filters': '[]',
-      'fields':
-          '["name","employee_name","designation","department","company","image","date_of_joining","status"]',
-      'limit_page_length': '1',
-    });
-    final list = res['message'] ?? res['data'] ?? [];
-    if ((list as List).isNotEmpty) return list[0];
-    // Fallback: at least get the email
-    final userRes = await get('/api/method/frappe.auth.get_logged_user');
-    return {'email': userRes['message']};
+    final data = await _callMobile('auth.get_current_employee_info');
+    if (data is Map<String, dynamic> && data.isNotEmpty) return data;
+    // Fallback
+    final user = await _callMobile('auth.get_logged_user');
+    return {'email': user};
   }
 
-  /// `POST /api/method/hrms.api.get_current_user_info`
-  /// Returns `{name, full_name, roles[]}`.
   Future<Map<String, dynamic>> getCurrentUserInfo() async {
-    final res = await post('/api/method/hrms.api.get_current_user_info');
-    return res['message'] ?? {};
+    final data = await _callMobile('auth.get_current_user_info');
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_current_employee_info`
-  /// Returns `{name, designation, department, company, reports_to, user_id}`.
-  /// Returns `{}` if no employee is linked to the current user.
   Future<Map<String, dynamic>> getCurrentEmployeeInfo() async {
-    final res = await post('/api/method/hrms.api.get_current_employee_info');
-    return res['message'] ?? {};
+    final data = await _callMobile('auth.get_current_employee_info');
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_all_employees`
-  /// Returns a list of all employees.
   Future<List<dynamic>> getAllEmployees() async {
-    final res = await post('/api/method/hrms.api.get_all_employees');
-    return res['message'] ?? [];
+    final data = await _callMobile('employee.get_all_employees');
+    return data is List ? data : [];
   }
 
-  /// `GET /api/resource/Employee/{id}` — full employee document.
-  /// Employee IDs (Arabic names) are URL-encoded automatically via getDoc.
   Future<Map<String, dynamic>> getEmployee(String employeeId) async {
-    return await getDoc('Employee', employeeId);
+    final data = await _callMobile('employee.get_employee', body: {
+      'employee_id': employeeId,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // ATTENDANCE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Create an Employee Checkin.
-  /// `POST /api/resource/Employee Checkin`
-  /// body: `{employee, log_type: "IN"/"OUT", time, latitude, longitude}`
   Future<Map<String, dynamic>> createCheckin({
     required String employee,
     required String logType,
@@ -339,114 +409,74 @@ class ErpNextApiService {
     double? latitude,
     double? longitude,
   }) async {
-    final data = <String, dynamic>{
+    final body = <String, dynamic>{
       'employee': employee,
       'log_type': logType,
-      'time': time ?? DateTime.now().toIso8601String(),
     };
-    if (latitude != null) data['latitude'] = latitude;
-    if (longitude != null) data['longitude'] = longitude;
-    return await createDoc('Employee Checkin', data);
+    if (time != null) body['time'] = time;
+    if (latitude != null) body['latitude'] = latitude;
+    if (longitude != null) body['longitude'] = longitude;
+    final data = await _callMobile('attendance.checkin', body: body);
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// Get checkin logs for an employee.
-  /// Fields: name, employee, employee_name, log_type, time, shift,
-  ///         shift_start, shift_end, latitude, longitude
   Future<List<dynamic>> getCheckinLogs(
     String employee, {
     String? fromDate,
     String? toDate,
     int limitPageLength = 50,
   }) async {
-    final filters = <List<dynamic>>[
-      ['employee', '=', employee],
-    ];
-    if (fromDate != null) filters.add(['time', '>=', fromDate]);
-    if (toDate != null) filters.add(['time', '<=', toDate]);
-    return await getList(
-      'Employee Checkin',
-      fields: [
-        'name', 'employee', 'employee_name', 'log_type', 'time',
-        'shift', 'shift_start', 'shift_end', 'latitude', 'longitude',
-      ],
-      filters: filters,
-      orderBy: 'time desc',
-      limitPageLength: limitPageLength,
-    );
+    final body = <String, dynamic>{
+      'employee': employee,
+      'from_date': fromDate ?? DateTime.now().toIso8601String().split('T')[0],
+      'to_date': toDate ?? DateTime.now().toIso8601String().split('T')[0],
+      'limit_page_length': limitPageLength,
+    };
+    final data = await _callMobile('attendance.get_checkins', body: body);
+    return data is List ? data : [];
   }
 
-  /// Get attendance records for an employee.
-  /// NOTE: Do NOT include `leave_type` — it causes 417 for hr_agent role.
-  /// Fields: name, status, attendance_date, working_hours, late_entry,
-  ///         early_exit, shift
   Future<List<dynamic>> getAttendance(
     String employee, {
     String? fromDate,
     String? toDate,
     int limitPageLength = 50,
   }) async {
-    final filters = <List<dynamic>>[
-      ['employee', '=', employee],
-    ];
-    if (fromDate != null) {
-      filters.add(['attendance_date', '>=', fromDate]);
-    }
-    if (toDate != null) {
-      filters.add(['attendance_date', '<=', toDate]);
-    }
-    return await getList(
-      'Attendance',
-      fields: [
-        'name', 'status', 'attendance_date', 'working_hours',
-        'late_entry', 'early_exit', 'shift',
-      ],
-      filters: filters,
-      orderBy: 'attendance_date desc',
-      limitPageLength: limitPageLength,
-    );
+    final body = <String, dynamic>{
+      'employee': employee,
+      'from_date': fromDate ?? '2000-01-01',
+      'to_date': toDate ?? DateTime.now().toIso8601String().split('T')[0],
+      'limit_page_length': limitPageLength,
+    };
+    final data = await _callMobile('attendance.get_attendance_list', body: body);
+    return data is List ? data : [];
   }
 
-  /// `POST /api/method/hrms.api.get_attendance_calendar_events`
-  /// args: `{employee, from_date, to_date}`
-  /// Returns `{"2026-03-06": "Holiday", ...}`.
+  /// v16: auto-detects employee — no employee param needed.
   Future<Map<String, dynamic>> getAttendanceCalendarEvents({
-    required String employee,
     required String fromDate,
     required String toDate,
+    String? employee, // ignored in v16, kept for compatibility
   }) async {
-    final res = await post(
-      '/api/method/hrms.api.get_attendance_calendar_events',
-      body: {'employee': employee, 'from_date': fromDate, 'to_date': toDate},
-    );
-    return res['message'] ?? {};
+    final data = await _callMobile('attendance.get_calendar_events', body: {
+      'from_date': fromDate,
+      'to_date': toDate,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_hr_settings`
-  /// Returns `{allow_employee_checkin_from_mobile_app, allow_geolocation_tracking, ...}`.
   Future<Map<String, dynamic>> getHrSettings() async {
-    final res = await post('/api/method/hrms.api.get_hr_settings');
-    return res['message'] ?? {};
+    final data = await _callMobile('attendance.get_hr_settings');
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// Attendance summary for a given month.
   Future<Map<String, int>> getAttendanceSummary(String employee) async {
     final now = DateTime.now();
-    final monthStart =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
-    final list = await getList(
-      'Attendance',
-      fields: ['status'],
-      filters: [
-        ['employee', '=', employee],
-        ['attendance_date', '>=', monthStart],
-      ],
-      limitPageLength: 50,
-    );
+    final monthStart = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+    final today = now.toIso8601String().split('T')[0];
+    final list = await getAttendance(employee, fromDate: monthStart, toDate: today);
     final summary = <String, int>{
-      'Present': 0,
-      'Absent': 0,
-      'On Leave': 0,
-      'Half Day': 0,
+      'Present': 0, 'Absent': 0, 'On Leave': 0, 'Half Day': 0,
     };
     for (final a in list) {
       final s = a['status']?.toString() ?? '';
@@ -459,79 +489,52 @@ class ErpNextApiService {
   // LEAVE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `POST /api/method/hrms.api.get_leave_types`
-  /// args: `{employee, date}` — returns list of leave type names (may be Arabic).
   Future<List<String>> getLeaveTypesHrms(String employee, {String? date}) async {
-    final args = <String, dynamic>{'employee': employee};
-    if (date != null) args['date'] = date;
-    final res =
-        await post('/api/method/hrms.api.get_leave_types', body: args);
-    final list = res['message'];
-    if (list is List) return list.map((e) => e.toString()).toList();
+    final data = await _callMobile('leave.get_leave_types', body: {
+      'employee': employee,
+      'date': date ?? DateTime.now().toIso8601String().split('T')[0],
+    });
+    if (data is List) return data.map((e) => e.toString()).toList();
     return [];
   }
 
-  /// Fetch leave types from Leave Type doctype (cached per session).
-  /// Fallback approach that does not require employee context.
   Future<List<String>> getLeaveTypes() async {
     if (_leaveTypesCache != null) return _leaveTypesCache!;
-    final list = await getList(
-      'Leave Type',
-      fields: ['name'],
-      limitPageLength: 50,
-    );
+    final list = await getList('Leave Type', fields: ['name'], limitPageLength: 50);
     _leaveTypesCache = list.map((e) => e['name'].toString()).toList();
     return _leaveTypesCache!;
   }
 
-  /// `POST /api/method/hrms.api.get_leave_balance_map`
-  /// args: `{employee}`
-  /// Returns `{"leave_type": {allocated_leaves, balance_leaves}, ...}`.
+  /// v16: auto-detects employee — no employee param needed.
   Future<Map<String, dynamic>> getLeaveBalanceMap(String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_leave_balance_map',
-      body: {'employee': employee},
-    );
-    return res['message'] ?? {};
+    final data = await _callMobile('leave.get_leave_balance_map');
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.hr.doctype.leave_application.leave_application.get_leave_balance_on`
-  /// args: `{employee, date, leave_type}` — returns balance as double.
   Future<double> getLeaveBalanceOn({
     required String employee,
     required String date,
     required String leaveType,
   }) async {
-    final res = await post(
-      '/api/method/hrms.hr.doctype.leave_application.leave_application.get_leave_balance_on',
-      body: {'employee': employee, 'date': date, 'leave_type': leaveType},
-    );
-    return double.tryParse(res['message']?.toString() ?? '0') ?? 0.0;
+    final data = await _callMobile('leave.get_leave_balance_on', body: {
+      'employee': employee,
+      'leave_type': leaveType,
+      'date': date,
+    });
+    return double.tryParse(data?.toString() ?? '0') ?? 0.0;
   }
 
-  /// Get leave applications for an employee.
-  /// Fields: name, leave_type, from_date, to_date, total_leave_days, status,
-  ///         description, posting_date, leave_approver, half_day, half_day_date
   Future<List<dynamic>> getLeaveApplications(
     String employee, {
     int limitPageLength = 30,
   }) async {
-    return await getList(
-      'Leave Application',
-      fields: [
-        'name', 'leave_type', 'from_date', 'to_date', 'total_leave_days',
-        'status', 'description', 'posting_date', 'leave_approver',
-        'half_day', 'half_day_date',
-      ],
-      filters: [
-        ['employee', '=', employee],
-      ],
-      orderBy: 'posting_date desc',
-      limitPageLength: limitPageLength,
-    );
+    final data = await _callMobile('leave.get_leave_applications', body: {
+      'employee': employee,
+      'limit': limitPageLength,
+    });
+    return data is List ? data : [];
   }
 
-  /// `POST /api/resource/Leave Application` — create a new leave application.
   Future<Map<String, dynamic>> createLeaveApplication({
     required String employee,
     required String leaveType,
@@ -543,36 +546,28 @@ class ErpNextApiService {
     String? leaveApprover,
     String? postingDate,
   }) async {
-    final data = <String, dynamic>{
+    final body = <String, dynamic>{
       'employee': employee,
       'leave_type': leaveType,
       'from_date': fromDate,
       'to_date': toDate,
-      'half_day': halfDay ? 1 : 0,
-      'status': 'Open',
-      'posting_date':
-          postingDate ?? DateTime.now().toIso8601String().split('T')[0],
     };
-    if (halfDayDate != null) data['half_day_date'] = halfDayDate;
-    if (description != null) data['description'] = description;
-    if (leaveApprover != null) data['leave_approver'] = leaveApprover;
-    return await createDoc('Leave Application', data);
+    if (halfDay) body['half_day'] = 1;
+    if (halfDayDate != null) body['half_day_date'] = halfDayDate;
+    if (description != null) body['description'] = description;
+    if (postingDate != null) body['posting_date'] = postingDate;
+    if (leaveApprover != null) body['leave_approver'] = leaveApprover;
+    final data = await _callMobile('leave.create_leave_application', body: body);
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_leave_approval_details`
-  /// args: `{employee}`
-  /// Returns `{leave_approver, leave_approver_name, department_approvers[], is_mandatory}`.
-  Future<Map<String, dynamic>> getLeaveApprovalDetails(
-      String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_leave_approval_details',
-      body: {'employee': employee},
-    );
-    return res['message'] ?? {};
+  Future<Map<String, dynamic>> getLeaveApprovalDetails(String employee) async {
+    final data = await _callMobile('leave.get_leave_approval_details', body: {
+      'employee': employee,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.hr.doctype.leave_application.leave_application.get_number_of_leave_days`
-  /// args: `{employee, leave_type, from_date, to_date, half_day, half_day_date}`
   Future<double> getNumberOfLeaveDays({
     required String employee,
     required String leaveType,
@@ -581,94 +576,57 @@ class ErpNextApiService {
     bool halfDay = false,
     String? halfDayDate,
   }) async {
-    final args = <String, dynamic>{
+    final body = <String, dynamic>{
       'employee': employee,
       'leave_type': leaveType,
       'from_date': fromDate,
       'to_date': toDate,
       'half_day': halfDay ? 1 : 0,
     };
-    if (halfDayDate != null) args['half_day_date'] = halfDayDate;
-    final res = await post(
-      '/api/method/hrms.hr.doctype.leave_application.leave_application.get_number_of_leave_days',
-      body: args,
-    );
-    return double.tryParse(res['message']?.toString() ?? '0') ?? 0.0;
+    if (halfDayDate != null) body['half_day_date'] = halfDayDate;
+    final data = await _callMobile('leave.get_number_of_leave_days', body: body);
+    return double.tryParse(data?.toString() ?? '0') ?? 0.0;
   }
 
-  /// Get leave allocations for an employee.
   Future<List<dynamic>> getLeaveAllocations(
     String employee, {
     int limitPageLength = 20,
   }) async {
-    return await getList(
-      'Leave Allocation',
-      fields: [
-        'name', 'leave_type', 'total_leaves_allocated',
-        'new_leaves_allocated', 'unused_leaves',
-      ],
-      filters: [
-        ['employee', '=', employee],
-        ['docstatus', '=', 1],
-      ],
-      limitPageLength: limitPageLength,
-    );
+    final data = await _callMobile('leave.get_leave_allocations', body: {
+      'employee': employee,
+      'limit': limitPageLength,
+    });
+    return data is List ? data : [];
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // EXPENSE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `POST /api/method/hrms.api.get_expense_claim_types`
-  /// Returns `[{name, description}, ...]`.
   Future<List<dynamic>> getExpenseClaimTypesHrms() async {
-    final res =
-        await post('/api/method/hrms.api.get_expense_claim_types');
-    return res['message'] ?? [];
+    final data = await _callMobile('expense.get_expense_claim_types');
+    return data is List ? data : [];
   }
 
-  /// Fetch expense claim type names from doctype (cached per session).
   Future<List<String>> getExpenseClaimTypes() async {
     if (_expenseTypesCache != null) return _expenseTypesCache!;
-    final list = await getList(
-      'Expense Claim Type',
-      fields: ['name'],
-      limitPageLength: 50,
-    );
-    _expenseTypesCache = list.map((e) => e['name'].toString()).toList();
+    final list = await getExpenseClaimTypesHrms();
+    _expenseTypesCache = list.map((e) => (e['name'] ?? e).toString()).toList();
     return _expenseTypesCache!;
   }
 
-  /// Get expense claims for an employee.
-  /// Fields: name, posting_date, total_claimed_amount, total_sanctioned_amount,
-  ///         status, approval_status, expense_approver
-  Future<List<dynamic>> getExpenseClaims(
-    String employee, {
-    int limit = 20,
-  }) async {
-    return await getList(
-      'Expense Claim',
-      fields: [
-        'name', 'posting_date', 'total_claimed_amount',
-        'total_sanctioned_amount', 'status', 'approval_status',
-        'expense_approver',
-      ],
-      filters: [
-        ['employee', '=', employee],
-      ],
-      orderBy: 'posting_date desc',
-      limitPageLength: limit,
-    );
+  Future<List<dynamic>> getExpenseClaims(String employee, {int limit = 20}) async {
+    final data = await _callMobile('expense.get_expense_claims', body: {
+      'employee': employee,
+      'limit': limit,
+    });
+    return data is List ? data : [];
   }
 
-  /// `GET /api/resource/Expense Claim/{name}` — full doc with `expenses` child table.
   Future<Map<String, dynamic>> getExpenseClaim(String name) async {
     return await getDoc('Expense Claim', name);
   }
 
-  /// `POST /api/resource/Expense Claim` — create a new expense claim.
-  /// `expenses` is a list of `{expense_date, expense_type, amount,
-  ///   sanctioned_amount, description}`.
   Future<Map<String, dynamic>> createExpenseClaim({
     required String employee,
     required String postingDate,
@@ -676,218 +634,145 @@ class ErpNextApiService {
     String? expenseApprover,
     required List<Map<String, dynamic>> expenses,
   }) async {
-    final data = <String, dynamic>{
+    final body = <String, dynamic>{
       'employee': employee,
       'posting_date': postingDate,
+      'company': company ?? '',
       'expenses': expenses,
     };
-    if (company != null) data['company'] = company;
-    if (expenseApprover != null) data['expense_approver'] = expenseApprover;
-    return await createDoc('Expense Claim', data);
+    final data = await _callMobile('expense.create_expense_claim', body: body);
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_expense_approval_details`
-  /// args: `{employee}` — same structure as leave approval.
-  Future<Map<String, dynamic>> getExpenseApprovalDetails(
-      String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_expense_approval_details',
-      body: {'employee': employee},
-    );
-    return res['message'] ?? {};
+  Future<Map<String, dynamic>> getExpenseApprovalDetails(String employee) async {
+    final data = await _callMobile('expense.get_expense_approval_details', body: {
+      'employee': employee,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// `POST /api/method/hrms.api.get_expense_claim_summary`
-  /// args: `{employee}`
-  Future<Map<String, dynamic>> getExpenseClaimSummary(
-      String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_expense_claim_summary',
-      body: {'employee': employee},
-    );
-    return res['message'] ?? {};
+  /// v16: auto-detects employee — no employee param needed.
+  Future<Map<String, dynamic>> getExpenseClaimSummary(String employee) async {
+    final data = await _callMobile('expense.get_expense_claim_summary');
+    return data is Map<String, dynamic> ? data : {};
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // SALARY METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Get salary slips for an employee.
-  /// Fields: name, posting_date, net_pay, gross_pay, total_deduction, status,
-  ///         start_date, end_date
-  Future<List<dynamic>> getSalarySlips(
-    String employee, {
-    int limit = 12,
-  }) async {
-    return await getList(
-      'Salary Slip',
-      fields: [
-        'name', 'posting_date', 'net_pay', 'gross_pay', 'total_deduction',
-        'status', 'start_date', 'end_date',
-      ],
-      filters: [
-        ['employee', '=', employee],
-      ],
-      orderBy: 'posting_date desc',
-      limitPageLength: limit,
-    );
+  Future<List<dynamic>> getSalarySlips(String employee, {int limit = 12}) async {
+    final data = await _callMobile('salary.get_salary_slips', body: {
+      'employee': employee,
+      'limit': limit,
+    });
+    return data is List ? data : [];
   }
 
-  /// `GET /api/resource/Salary Slip/{name}` — full doc with earnings[] and
-  /// deductions[] child tables.
   Future<Map<String, dynamic>> getSalarySlip(String name) async {
-    return await getDoc('Salary Slip', name);
+    final data = await _callMobile('salary.get_salary_slip', body: {
+      'name': name,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
-  /// Get salary structure assignments for an employee.
   Future<List<dynamic>> getSalaryStructureAssignments(
     String employee, {
     int limitPageLength = 10,
   }) async {
-    return await getList(
-      'Salary Structure Assignment',
-      fields: ['name', 'salary_structure', 'from_date', 'base', 'company'],
-      filters: [
-        ['employee', '=', employee],
-        ['docstatus', '=', 1],
-      ],
-      orderBy: 'from_date desc',
-      limitPageLength: limitPageLength,
-    );
+    final data = await _callMobile('salary.get_salary_structure_assignments', body: {
+      'employee': employee,
+      'limit': limitPageLength,
+    });
+    return data is List ? data : [];
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // SHIFT METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `POST /api/method/hrms.api.get_shifts`
-  /// args: `{employee}`
-  /// Returns `[{name, shift_type, start_date, end_date, start_time, end_time}]`.
+  /// v16: auto-detects employee — no employee param needed.
   Future<List<dynamic>> getShifts(String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_shifts',
-      body: {'employee': employee},
-    );
-    return res['message'] ?? [];
+    final data = await _callMobile('shift.get_shifts');
+    return data is List ? data : [];
   }
 
-  /// Get shift types via get_list.
-  /// Fields: name, start_time, end_time (NO restricted fields!).
   Future<List<dynamic>> getShiftTypes({int limitPageLength = 20}) async {
-    return await getList(
-      'Shift Type',
-      fields: ['name', 'start_time', 'end_time'],
-      limitPageLength: limitPageLength,
-    );
+    final data = await _callMobile('shift.get_shift_types');
+    return data is List ? data : [];
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // EMPLOYEE ADVANCE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Get employee advances.
   Future<List<dynamic>> getEmployeeAdvances(
     String employee, {
     int limitPageLength = 20,
   }) async {
-    return await getList(
-      'Employee Advance',
-      fields: [
-        'name', 'posting_date', 'advance_amount', 'paid_amount',
-        'claimed_amount', 'return_amount', 'status', 'purpose',
-      ],
-      filters: [
-        ['employee', '=', employee],
-      ],
-      orderBy: 'posting_date desc',
-      limitPageLength: limitPageLength,
-    );
+    final data = await _callMobile('advance.get_employee_advances', body: {
+      'employee': employee,
+      'limit': limitPageLength,
+    });
+    return data is List ? data : [];
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // TASK METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Get tasks assigned to a user (filter by _assign like %userEmail%).
-  Future<List<dynamic>> getMyTasks(
-    String userEmail, {
-    int limit = 20,
-  }) async {
-    return await getList(
-      'Task',
-      fields: [
-        'name', 'subject', 'status', 'priority', 'exp_end_date',
-        'project', 'description',
-      ],
-      filters: [
-        ['_assign', 'like', '%$userEmail%'],
-      ],
-      orderBy: 'modified desc',
-      limitPageLength: limit,
-    );
+  Future<List<dynamic>> getMyTasks(String userEmail, {int limit = 20}) async {
+    final data = await _callMobile('task.get_tasks', body: {'limit': limit});
+    return data is List ? data : [];
   }
 
-  /// `PUT /api/resource/Task/{name}` — update task status.
   Future<Map<String, dynamic>> updateTaskStatus(
       String taskName, String status) async {
-    return await updateDoc('Task', taskName, {'status': status});
+    final data = await _callMobile('task.update_task_status', body: {
+      'task_name': taskName,
+      'status': status,
+    });
+    return data is Map<String, dynamic> ? data : {};
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // NOTIFICATION METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Get notification logs.
   Future<List<dynamic>> getNotifications({int limit = 20}) async {
-    return await getList(
-      'Notification Log',
-      fields: ['name', 'subject', 'email_content', 'creation', 'read'],
-      orderBy: 'creation desc',
-      limitPageLength: limit,
-    );
+    final data = await _callMobile('notification.get_notifications', body: {
+      'limit': limit,
+    });
+    return data is List ? data : [];
   }
 
-  /// `POST /api/method/hrms.api.get_unread_notifications_count`
-  /// Returns the count as int.
   Future<int> getUnreadNotificationsCount() async {
-    final res =
-        await post('/api/method/hrms.api.get_unread_notifications_count');
-    return int.tryParse(res['message']?.toString() ?? '0') ?? 0;
+    final data = await _callMobile('notification.get_unread_count');
+    if (data is Map) return (data['count'] as num?)?.toInt() ?? 0;
+    return 0;
   }
 
-  /// `POST /api/method/hrms.api.mark_all_notifications_as_read`
   Future<void> markAllNotificationsAsRead() async {
-    await post('/api/method/hrms.api.mark_all_notifications_as_read');
+    await _callMobile('notification.mark_all_as_read');
   }
 
-  /// Mark a single notification as read.
-  /// Uses `frappe.client.set_value`.
   Future<void> markNotificationAsRead(String notificationName) async {
-    await setValue(
-      doctype: 'Notification Log',
-      name: notificationName,
-      fieldname: 'read',
-      value: 1,
-    );
+    await _callMobile('notification.mark_as_read', body: {
+      'notification_name': notificationName,
+    });
   }
 
   // ═══════════════════════════════════════════════════════════════════════════
   // HOLIDAY METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `POST /api/method/hrms.api.get_holidays_for_employee`
-  /// args: `{employee}`
   Future<List<dynamic>> getHolidaysForEmployee(String employee) async {
-    final res = await post(
-      '/api/method/hrms.api.get_holidays_for_employee',
-      body: {'employee': employee},
-    );
-    final msg = res['message'];
-    if (msg is List) return msg;
-    return [];
+    final data = await _callMobile('holiday.get_holidays_for_employee', body: {
+      'employee': employee,
+    });
+    return data is List ? data : [];
   }
 
-  /// Get company info via get_list.
   Future<List<dynamic>> getCompanies({int limitPageLength = 10}) async {
     return await getList(
       'Company',
@@ -900,67 +785,50 @@ class ErpNextApiService {
   // UTILITY METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// `POST /api/method/frappe.client.get_count`
-  /// body: `{doctype, filters}`
-  Future<int> getCount(String doctype,
-      {Map<String, dynamic>? filters}) async {
-    final body = <String, dynamic>{'doctype': doctype};
-    if (filters != null) body['filters'] = filters;
-    final res =
-        await post('/api/method/frappe.client.get_count', body: body);
-    return int.tryParse(res['message']?.toString() ?? '0') ?? 0;
+  Future<int> getCount(String doctype, {Map<String, dynamic>? filters}) async {
+    final data = await _callMobile('doc.get_count', body: {
+      'doctype': doctype,
+      if (filters != null) 'filters': filters,
+    });
+    if (data is Map) return (data['count'] as num?)?.toInt() ?? 0;
+    return 0;
   }
 
-  /// `POST /api/method/frappe.client.get_value`
-  /// body: `{doctype, fieldname, filters}`
   Future<dynamic> getValue({
     required String doctype,
     required String fieldname,
     Map<String, dynamic>? filters,
   }) async {
-    final body = <String, dynamic>{
+    return await _callMobile('doc.get_value', body: {
       'doctype': doctype,
       'fieldname': fieldname,
-    };
-    if (filters != null) body['filters'] = filters;
-    final res =
-        await post('/api/method/frappe.client.get_value', body: body);
-    return res['message'];
+      if (filters != null) 'filters': filters,
+    });
   }
 
-  /// `POST /api/method/frappe.client.set_value`
-  /// body: `{doctype, name, fieldname, value}`
   Future<dynamic> setValue({
     required String doctype,
     required String name,
     required String fieldname,
     required dynamic value,
   }) async {
-    final res = await post('/api/method/frappe.client.set_value', body: {
+    return await _callMobile('doc.update_doc', body: {
       'doctype': doctype,
       'name': name,
-      'fieldname': fieldname,
-      'value': value,
+      'data': {fieldname: value},
     });
-    return res['message'];
   }
 
-  /// `POST /api/method/frappe.client.submit`
-  /// body: `{doctype, name}` — submit a draft document.
   Future<dynamic> submitDoc(String doctype, String name) async {
     final res = await post('/api/method/frappe.client.submit', body: {
-      'doctype': doctype,
-      'name': name,
+      'doctype': doctype, 'name': name,
     });
     return res['message'];
   }
 
-  /// `POST /api/method/frappe.client.cancel`
-  /// body: `{doctype, name}` — cancel a submitted document.
   Future<dynamic> cancelDoc(String doctype, String name) async {
     final res = await post('/api/method/frappe.client.cancel', body: {
-      'doctype': doctype,
-      'name': name,
+      'doctype': doctype, 'name': name,
     });
     return res['message'];
   }
@@ -969,7 +837,6 @@ class ErpNextApiService {
   // FILE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
-  /// Upload a file via `POST /api/method/upload_file` (multipart form data).
   Future<Map<String, dynamic>> uploadFile({
     required String filePath,
     required String fileName,
@@ -980,44 +847,50 @@ class ErpNextApiService {
   }) async {
     final uri = Uri.parse('$_baseUrl/api/method/upload_file');
     final request = http.MultipartRequest('POST', uri);
-
-    // Auth headers (MultipartRequest headers are separate)
     if (_apiKey != null && _apiSecret != null) {
       request.headers['Authorization'] = 'token $_apiKey:$_apiSecret';
     }
     if (_sessionCookie != null) {
       request.headers['Cookie'] = _sessionCookie!;
     }
-
-    request.files.add(await http.MultipartFile.fromPath('file', filePath,
-        filename: fileName));
+    request.files.add(
+        await http.MultipartFile.fromPath('file', filePath, filename: fileName));
     if (doctype != null) request.fields['doctype'] = doctype;
     if (docname != null) request.fields['docname'] = docname;
     if (fieldname != null) request.fields['fieldname'] = fieldname;
     request.fields['is_private'] = isPrivate ? '1' : '0';
-
     final streamed = await request.send();
     final response = await http.Response.fromStream(streamed);
     final result = _handleResponse(response);
     return result['message'] ?? result;
   }
 
-  /// Build a full URL for a file path stored on the server.
   String getFileUrl(String fileUrl) {
     if (fileUrl.startsWith('http')) return fileUrl;
     return '$_baseUrl$fileUrl';
   }
+
+  /// Legacy helper — call any server method directly.
+  Future<Map<String, dynamic>> callMethod(
+      String method, Map<String, dynamic> args) async {
+    return await post('/api/method/$method', body: args);
+  }
 }
 
 // =============================================================================
-// API Exception
+// API Exception — bilingual (English + Arabic)
 // =============================================================================
 
 class ApiException implements Exception {
   final String message;
+  final String? messageAr;
   final int? statusCode;
 
-  ApiException(this.message, {this.statusCode});
+  ApiException(this.message, {this.messageAr, this.statusCode});
+
+  /// Return Arabic if [isArabic] is true and Arabic message exists.
+  String localized(bool isArabic) =>
+      isArabic && messageAr != null && messageAr!.isNotEmpty ? messageAr! : message;
 
   @override
   String toString() => message;

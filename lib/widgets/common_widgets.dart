@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../services/erpnext_api_service.dart';
 import '../utils/theme.dart';
 
 class StatusBadge extends StatelessWidget {
@@ -217,7 +218,8 @@ class AppSnackBar {
   }
 
   static void error(BuildContext context, dynamic exception) {
-    final msg = ApiErrorHelper.extract(exception);
+    final isAr = Localizations.localeOf(context).languageCode == 'ar';
+    final msg = ApiErrorHelper.extract(exception, isArabic: isAr);
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
       content: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Icon(Icons.error_outline, color: Colors.white, size: 18),
@@ -254,29 +256,34 @@ class AppSnackBar {
   }
 }
 
-/// Extracts a clean, human-readable message from any exception type.
+/// Extracts a clean, locale-aware message from any exception type.
+/// If the error is an [ApiException] with bilingual messages, returns
+/// the Arabic or English version based on [isArabic].
 class ApiErrorHelper {
-  static String extract(dynamic error) {
-    if (error == null) return 'An unexpected error occurred';
-    final raw = error.toString();
-    if (raw.isEmpty || raw == 'null') return 'An unexpected error occurred';
+  static String extract(dynamic error, {bool isArabic = false}) {
+    if (error == null) {
+      return isArabic ? 'حدث خطأ غير متوقع' : 'An unexpected error occurred';
+    }
 
-    // Already cleaned ApiException (toString() returns message directly)
-    // But strip any remaining Python exception class prefixes
-    // e.g. "frappe.exceptions.ValidationError: Some message"
-    final colonMatch = RegExp(r'^[\w.]+Exception[:\s]+(.+)$', dotAll: true)
+    // Bilingual ApiException from match_hr.api.mobile wrapper
+    if (error is ApiException) {
+      return error.localized(isArabic);
+    }
+
+    final raw = error.toString();
+    if (raw.isEmpty || raw == 'null') {
+      return isArabic ? 'حدث خطأ غير متوقع' : 'An unexpected error occurred';
+    }
+
+    // Strip Python exception class prefixes
+    final colonMatch = RegExp(r'^[\w.]+(?:Exception|Error)[:\s]+(.+)$', dotAll: true)
         .firstMatch(raw);
     if (colonMatch != null) return colonMatch.group(1)!.trim();
 
-    final colonMatch2 = RegExp(r'^[\w.]+Error[:\s]+(.+)$', dotAll: true)
-        .firstMatch(raw);
-    if (colonMatch2 != null) return colonMatch2.group(1)!.trim();
-
-    // Strip traceback — keep only up to first blank line or last meaningful line
+    // Strip traceback lines
     final lines = raw.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
     if (lines.length == 1) return lines[0];
 
-    // Return first non-class line
     for (final line in lines) {
       if (!line.startsWith('Traceback') &&
           !line.startsWith('File ') &&

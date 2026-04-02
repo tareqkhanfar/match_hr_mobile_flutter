@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
   // Match Systems Brand Colors
@@ -53,11 +54,14 @@ class AppTheme {
   }
 
   static ThemeData get lightTheme {
+    final cairoTextTheme = GoogleFonts.cairoTextTheme();
     return ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
       primaryColor: primary,
       scaffoldBackgroundColor: surface,
+      textTheme: cairoTextTheme,
+      primaryTextTheme: cairoTextTheme,
       colorScheme: const ColorScheme.light(
         primary: primary,
         secondary: accent,

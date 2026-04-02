@@ -15,6 +15,7 @@ import 'profile_screen.dart';
 import 'notifications_screen.dart';
 import 'reports_screen.dart';
 import 'shift_screen.dart';
+import 'advance_screen.dart';
 import 'employee_directory_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -47,30 +48,23 @@ class _HomeScreenState extends State<HomeScreen> {
         return;
       }
       final now = DateTime.now();
-      final monthStart =
-          '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+      final monthStart = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
       final results = await Future.wait([
-        _api
-            .getList('Attendance',
-                fields: ['name', 'status', 'attendance_date'],
-                filters: [
-                  ['employee', '=', eid],
-                  ['attendance_date', '>=', monthStart]
-                ],
-                limitPageLength: 50)
-            .catchError((_) async => <dynamic>[]),
-        _api
-            .getList('Leave Application',
-                fields: ['name', 'status'],
-                filters: [['employee', '=', eid]],
-                limitPageLength: 10)
-            .catchError((_) async => <dynamic>[]),
-        _api
-            .getList('Expense Claim',
-                fields: ['name', 'status'],
-                filters: [['employee', '=', eid]],
-                limitPageLength: 10)
-            .catchError((_) async => <dynamic>[]),
+        _api.getList('Attendance',
+            fields: ['name', 'status', 'attendance_date'],
+            filters: [
+              ['employee', '=', eid],
+              ['attendance_date', '>=', monthStart]
+            ],
+            limitPageLength: 50).catchError((_) async => <dynamic>[]),
+        _api.getList('Leave Application',
+            fields: ['name', 'status'],
+            filters: [['employee', '=', eid]],
+            limitPageLength: 10).catchError((_) async => <dynamic>[]),
+        _api.getList('Expense Claim',
+            fields: ['name', 'status'],
+            filters: [['employee', '=', eid]],
+            limitPageLength: 10).catchError((_) async => <dynamic>[]),
         _api.getNotifications(limit: 5).catchError((_) async => <dynamic>[]),
         _api.getUnreadNotificationsCount().catchError((_) => 0),
       ]);
@@ -111,12 +105,12 @@ class _HomeScreenState extends State<HomeScreen> {
             boxShadow: [
               BoxShadow(
                   color: Colors.black.withValues(alpha: 0.06),
-                  blurRadius: 16,
-                  offset: const Offset(0, -4))
+                  blurRadius: 12,
+                  offset: const Offset(0, -2))
             ]),
         child: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceAround,
               children: [
@@ -137,18 +131,15 @@ class _HomeScreenState extends State<HomeScreen> {
     final sel = _idx == i;
     return InkWell(
       onTap: () => setState(() => _idx = i),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(10),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-            color: sel
-                ? AppTheme.primary.withValues(alpha: 0.1)
-                : Colors.transparent,
-            borderRadius: BorderRadius.circular(12)),
+            color: sel ? AppTheme.primary.withValues(alpha: 0.1) : Colors.transparent,
+            borderRadius: BorderRadius.circular(10)),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Icon(icon,
-              color: sel ? AppTheme.primary : AppTheme.textLight, size: 24),
+          Icon(icon, color: sel ? AppTheme.primary : AppTheme.textLight, size: 22),
           const SizedBox(height: 2),
           Text(label,
               style: TextStyle(
@@ -162,100 +153,143 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _dashboard(AppLocalizations l) {
     final auth = context.watch<AuthProvider>();
+    final now = DateTime.now();
+    final months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    final dateStr = '${now.day} ${months[now.month - 1]} ${now.year}';
+
     return RefreshIndicator(
       onRefresh: _load,
       color: AppTheme.primary,
       child: CustomScrollView(slivers: [
-        SliverAppBar(
-          expandedHeight: 150,
-          pinned: true,
-          backgroundColor: AppTheme.primary,
-          flexibleSpace: FlexibleSpaceBar(
-            background: Container(
-              decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                    AppTheme.primaryDark,
-                    AppTheme.primary,
-                    Color(0xFF1A6FB5)
-                  ])),
-              child: SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(children: [
-                          CircleAvatar(
-                            radius: 24,
-                            backgroundColor:
-                                Colors.white.withValues(alpha: 0.2),
-                            child: Text(
-                              auth.employeeName.isNotEmpty
-                                  ? auth.employeeName[0].toUpperCase()
-                                  : 'U',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700),
-                            ),
+        // ── Header ──────────────────────────────────────────────────────────
+        SliverToBoxAdapter(
+          child: Container(
+            decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppTheme.primaryDark, AppTheme.primary])),
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+                child: Row(children: [
+                  // Avatar
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(14)),
+                    child: Center(
+                      child: Text(
+                        auth.employeeName.isNotEmpty
+                            ? auth.employeeName[0].toUpperCase()
+                            : 'U',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  // Name + greeting
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text(_greeting(l),
+                          style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.white.withValues(alpha: 0.75))),
+                      Text(auth.employeeName,
+                          style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis),
+                    ]),
+                  ),
+                  // Date + notification
+                  Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                    Stack(children: [
+                      IconButton(
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                        onPressed: () => Navigator.push(context,
+                            MaterialPageRoute(builder: (_) => const NotificationsScreen())),
+                        icon: const Icon(Icons.notifications_outlined,
+                            color: Colors.white, size: 22),
+                      ),
+                      if (_unreadCount > 0)
+                        Positioned(
+                          right: 2, top: 2,
+                          child: Container(
+                            padding: const EdgeInsets.all(3),
+                            decoration: const BoxDecoration(
+                                color: AppTheme.error, shape: BoxShape.circle),
+                            constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
+                            child: Text('$_unreadCount',
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 9, fontWeight: FontWeight.w700),
+                                textAlign: TextAlign.center),
                           ),
-                          const Spacer(),
-                          Stack(
-                            children: [
-                              IconButton(
-                                onPressed: () => Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                        builder: (_) =>
-                                            const NotificationsScreen())),
-                                icon: const Icon(Icons.notifications_outlined,
-                                    color: Colors.white),
-                              ),
-                              if (_unreadCount > 0)
-                                Positioned(
-                                  right: 6, top: 6,
-                                  child: Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: const BoxDecoration(color: AppTheme.error, shape: BoxShape.circle),
-                                    constraints: const BoxConstraints(minWidth: 18, minHeight: 18),
-                                    child: Text('$_unreadCount', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700), textAlign: TextAlign.center),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ]),
-                        const SizedBox(height: 12),
-                        Text(_greeting(l),
-                            style: TextStyle(
-                                fontSize: 14,
-                                color: Colors.white.withValues(alpha: 0.7))),
-                        Text(auth.employeeName,
-                            style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w700,
-                                color: Colors.white)),
-                      ]),
-                ),
+                        ),
+                    ]),
+                    Text(dateStr,
+                        style: TextStyle(
+                            fontSize: 11,
+                            color: Colors.white.withValues(alpha: 0.7))),
+                  ]),
+                ]),
               ),
             ),
           ),
         ),
+
         SliverToBoxAdapter(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const SizedBox(height: 20),
-            SectionHeader(title: l.t('quickActions')),
+
+            // ── Stats row ───────────────────────────────────────────────────
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: _loading
+                  ? const Center(
+                      child: Padding(
+                          padding: EdgeInsets.symmetric(vertical: 20),
+                          child: CircularProgressIndicator()))
+                  : Row(children: [
+                      _statChip(l.t('present'), _stats['present'] ?? 0, AppTheme.success),
+                      const SizedBox(width: 10),
+                      _statChip(l.t('absent'), _stats['absent'] ?? 0, AppTheme.error),
+                      const SizedBox(width: 10),
+                      _statChip(l.t('onLeave'), _stats['onLeave'] ?? 0, AppTheme.info),
+                      const SizedBox(width: 10),
+                      _statChip(l.t('halfDay'), _stats['halfDay'] ?? 0, AppTheme.warning),
+                    ]),
+            ),
+
+            // ── Attendance Pie Chart ─────────────────────────────────────────
+            if (!_loading) _attendanceChart(l),
+
+            // ── Quick Actions ────────────────────────────────────────────────
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+              child: Text(l.t('quickActions'),
+                  style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.textPrimary)),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
               child: GridView.count(
                 crossAxisCount: 4,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 mainAxisSpacing: 10,
                 crossAxisSpacing: 10,
-                childAspectRatio: 0.8,
+                childAspectRatio: 0.82,
                 children: [
                   QuickActionTile(
                       icon: Icons.fingerprint,
@@ -272,122 +306,108 @@ class _HomeScreenState extends State<HomeScreen> {
                       label: l.t('expenses'),
                       color: AppTheme.accentOrange,
                       onTap: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const ExpenseScreen()))),
+                          MaterialPageRoute(builder: (_) => const ExpenseScreen()))),
                   QuickActionTile(
                       icon: Icons.account_balance_wallet,
                       label: l.t('salary'),
                       color: AppTheme.accent,
                       onTap: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const SalaryScreen()))),
+                          MaterialPageRoute(builder: (_) => const SalaryScreen()))),
                   QuickActionTile(
                       icon: Icons.task_alt_rounded,
                       label: l.t('tasks'),
                       color: AppTheme.primaryDark,
                       onTap: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const TasksScreen()))),
-                  QuickActionTile(
-                      icon: Icons.bar_chart_rounded,
-                      label: l.t('reports'),
-                      color: AppTheme.accentDark,
-                      onTap: () => setState(() => _idx = 3)),
+                          MaterialPageRoute(builder: (_) => const TasksScreen()))),
                   QuickActionTile(
                       icon: Icons.schedule,
                       label: l.t('shifts'),
                       color: AppTheme.info,
                       onTap: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const ShiftScreen()))),
+                          MaterialPageRoute(builder: (_) => const ShiftScreen()))),
+                  QuickActionTile(
+                      icon: Icons.savings_outlined,
+                      label: l.t('advances'),
+                      color: AppTheme.accentDark,
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const AdvanceScreen()))),
                   QuickActionTile(
                       icon: Icons.people_outline,
                       label: l.t('employeeDirectory'),
                       color: const Color(0xFF7C4DFF),
                       onTap: () => Navigator.push(context,
-                          MaterialPageRoute(
-                              builder: (_) => const EmployeeDirectoryScreen()))),
+                          MaterialPageRoute(builder: (_) => const EmployeeDirectoryScreen()))),
                 ],
               ),
             ),
-            const SizedBox(height: 20),
-            SectionHeader(title: l.t('thisMonth')),
-            if (_loading)
-              const Padding(
-                  padding: EdgeInsets.all(20),
-                  child: Center(child: CircularProgressIndicator()))
-            else
+
+            // ── Recent Notifications ─────────────────────────────────────────
+            if (_notifs.isNotEmpty) ...[
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 1.5,
-                  children: [
-                    InfoCard(
-                        icon: Icons.check_circle_outline,
-                        title: l.t('present'),
-                        value: '${_stats['present'] ?? 0}',
-                        iconColor: AppTheme.success),
-                    InfoCard(
-                        icon: Icons.cancel_outlined,
-                        title: l.t('absent'),
-                        value: '${_stats['absent'] ?? 0}',
-                        iconColor: AppTheme.error),
-                    InfoCard(
-                        icon: Icons.pending_actions,
-                        title: l.t('pendingLeaves'),
-                        value: '${_stats['leaves'] ?? 0}',
-                        iconColor: AppTheme.warning),
-                    InfoCard(
-                        icon: Icons.receipt,
-                        title: l.t('draftExpenses'),
-                        value: '${_stats['expenses'] ?? 0}',
-                        iconColor: AppTheme.accentOrange),
-                  ],
-                ),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(l.t('recentUpdates'),
+                          style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.textPrimary)),
+                      TextButton(
+                          onPressed: () => Navigator.push(context,
+                              MaterialPageRoute(
+                                  builder: (_) => const NotificationsScreen())),
+                          style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                          child: Text(l.t('seeAll'),
+                              style: const TextStyle(
+                                  fontSize: 13, color: AppTheme.primaryLight))),
+                    ]),
               ),
-            if (!_loading) _attendanceChart(l),
-            const SizedBox(height: 20),
-            SectionHeader(
-              title: l.t('recentUpdates'),
-              actionText: l.t('seeAll'),
-              onAction: () => Navigator.push(context,
-                  MaterialPageRoute(builder: (_) => const NotificationsScreen())),
-            ),
-            if (_notifs.isEmpty)
-              Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Center(
-                      child: Text(l.t('noRecentNotifications'),
-                          style: const TextStyle(color: AppTheme.textSecondary))))
-            else
-              ...List.generate(
-                  _notifs.length > 3 ? 3 : _notifs.length, (i) {
+              ...List.generate(_notifs.length > 3 ? 3 : _notifs.length, (i) {
                 final n = _notifs[i];
-                return ListTile(
-                  leading: Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                          color: AppTheme.info.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(10)),
-                      child: const Icon(Icons.notifications_outlined,
-                          color: AppTheme.info, size: 20)),
-                  title: Text(n['subject'] ?? l.t('notification'),
-                      style: const TextStyle(
-                          fontSize: 14, fontWeight: FontWeight.w600),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
-                  subtitle: Text(
-                      AppLocalizations.of(context).timeAgo(n['creation']),
-                      style: const TextStyle(fontSize: 12)),
-                  dense: true,
+                final isRead = (n['read'] == 1 || n['read'] == true);
+                return Container(
+                  margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppTheme.dividerColor)),
+                  child: Row(children: [
+                    Container(
+                        width: 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                            color: isRead
+                                ? Colors.transparent
+                                : AppTheme.primary,
+                            shape: BoxShape.circle)),
+                    const SizedBox(width: 10),
+                    const Icon(Icons.notifications_outlined,
+                        color: AppTheme.info, size: 18),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(n['subject'] ?? l.t('notification'),
+                            style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: isRead ? FontWeight.w500 : FontWeight.w700),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis),
+                        Text(AppLocalizations.of(context).timeAgo(n['creation']),
+                            style: const TextStyle(
+                                fontSize: 11, color: AppTheme.textSecondary)),
+                      ]),
+                    ),
+                  ]),
                 );
               }),
-            const SizedBox(height: 100),
+            ],
+
+            const SizedBox(height: 24),
           ]),
         ),
       ]),
@@ -401,6 +421,35 @@ class _HomeScreenState extends State<HomeScreen> {
     return l.t('goodEvening');
   }
 
+  // Compact horizontal stat chips replacing the 2×2 InfoCard grid
+  Widget _statChip(String label, int value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: color.withValues(alpha: 0.2))),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('$value',
+              style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.w800,
+                  color: color)),
+          const SizedBox(height: 2),
+          Text(label,
+              style: const TextStyle(
+                  fontSize: 10,
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w500),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center),
+        ]),
+      ),
+    );
+  }
+
   Widget _attendanceChart(AppLocalizations l) {
     final present = (_stats['present'] ?? 0) as int;
     final absent = (_stats['absent'] ?? 0) as int;
@@ -411,89 +460,74 @@ class _HomeScreenState extends State<HomeScreen> {
 
     final sections = <PieChartSectionData>[
       if (present > 0)
-        PieChartSectionData(
-          value: present.toDouble(),
-          color: AppTheme.success,
-          title: '$present',
-          radius: 32,
-          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-        ),
+        PieChartSectionData(value: present.toDouble(), color: AppTheme.success,
+            title: '$present', radius: 28,
+            titleStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
       if (absent > 0)
-        PieChartSectionData(
-          value: absent.toDouble(),
-          color: AppTheme.error,
-          title: '$absent',
-          radius: 32,
-          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-        ),
+        PieChartSectionData(value: absent.toDouble(), color: AppTheme.error,
+            title: '$absent', radius: 28,
+            titleStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
       if (onLeave > 0)
-        PieChartSectionData(
-          value: onLeave.toDouble(),
-          color: AppTheme.info,
-          title: '$onLeave',
-          radius: 32,
-          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-        ),
+        PieChartSectionData(value: onLeave.toDouble(), color: AppTheme.info,
+            title: '$onLeave', radius: 28,
+            titleStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
       if (halfDay > 0)
-        PieChartSectionData(
-          value: halfDay.toDouble(),
-          color: AppTheme.warning,
-          title: '$halfDay',
-          radius: 32,
-          titleStyle: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w700),
-        ),
+        PieChartSectionData(value: halfDay.toDouble(), color: AppTheme.warning,
+            title: '$halfDay', radius: 28,
+            titleStyle: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
     ];
 
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      SectionHeader(title: l.t('attendanceBreakdown')),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.dividerColor),
-          ),
-          child: Row(children: [
-            SizedBox(
-              width: 130,
-              height: 130,
-              child: PieChart(PieChartData(
+            border: Border.all(color: AppTheme.dividerColor)),
+        child: Row(children: [
+          SizedBox(
+            width: 110,
+            height: 110,
+            child: PieChart(PieChartData(
                 sectionsSpace: 2,
-                centerSpaceRadius: 36,
-                sections: sections,
-              )),
+                centerSpaceRadius: 30,
+                sections: sections)),
+          ),
+          const SizedBox(width: 20),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Text(l.t('attendanceBreakdown'),
+                    style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.textPrimary)),
+                const SizedBox(height: 8),
+                if (present > 0) _legendRow(l.t('present'), present, total, AppTheme.success),
+                if (absent > 0) _legendRow(l.t('absent'), absent, total, AppTheme.error),
+                if (onLeave > 0) _legendRow(l.t('onLeave'), onLeave, total, AppTheme.info),
+                if (halfDay > 0) _legendRow(l.t('halfDay'), halfDay, total, AppTheme.warning),
+              ],
             ),
-            const SizedBox(width: 24),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (present > 0) _legendRow(l.t('present'), present, total, AppTheme.success),
-                  if (absent > 0) const SizedBox(height: 10),
-                  if (absent > 0) _legendRow(l.t('absent'), absent, total, AppTheme.error),
-                  if (onLeave > 0) const SizedBox(height: 10),
-                  if (onLeave > 0) _legendRow(l.t('onLeave'), onLeave, total, AppTheme.info),
-                  if (halfDay > 0) const SizedBox(height: 10),
-                  if (halfDay > 0) _legendRow(l.t('halfDay'), halfDay, total, AppTheme.warning),
-                ],
-              ),
-            ),
-          ]),
-        ),
+          ),
+        ]),
       ),
-    ]);
+    );
   }
 
   Widget _legendRow(String label, int count, int total, Color color) {
     final pct = total > 0 ? (count / total * 100).round() : 0;
-    return Row(children: [
-      Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
-      const SizedBox(width: 8),
-      Expanded(child: Text(label, style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary))),
-      Text('$count ($pct%)', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-    ]);
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(children: [
+        Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+        const SizedBox(width: 6),
+        Expanded(child: Text(label, style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary))),
+        Text('$count ($pct%)', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
+      ]),
+    );
   }
 }
