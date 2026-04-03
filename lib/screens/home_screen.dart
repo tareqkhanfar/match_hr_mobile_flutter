@@ -17,6 +17,7 @@ import 'reports_screen.dart';
 import 'shift_screen.dart';
 import 'advance_screen.dart';
 import 'employee_directory_screen.dart';
+import 'overtime_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -337,6 +338,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       color: const Color(0xFF7C4DFF),
                       onTap: () => Navigator.push(context,
                           MaterialPageRoute(builder: (_) => const EmployeeDirectoryScreen()))),
+                  QuickActionTile(
+                      icon: Icons.more_time_rounded,
+                      label: l.t('overtime'),
+                      color: const Color(0xFF7C3AED),
+                      onTap: () => Navigator.push(context,
+                          MaterialPageRoute(builder: (_) => const OvertimeScreen()))),
                 ],
               ),
             ),

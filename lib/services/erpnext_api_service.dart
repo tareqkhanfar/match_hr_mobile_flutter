@@ -408,6 +408,7 @@ class ErpNextApiService {
     String? time,
     double? latitude,
     double? longitude,
+    String? deviceId,
   }) async {
     final body = <String, dynamic>{
       'employee': employee,
@@ -416,6 +417,7 @@ class ErpNextApiService {
     if (time != null) body['time'] = time;
     if (latitude != null) body['latitude'] = latitude;
     if (longitude != null) body['longitude'] = longitude;
+    if (deviceId != null) body['device_id'] = deviceId;
     final data = await _callMobile('attendance.checkin', body: body);
     return data is Map<String, dynamic> ? data : {};
   }
@@ -470,22 +472,7 @@ class ErpNextApiService {
     return data is Map<String, dynamic> ? data : {};
   }
 
-  Future<Map<String, int>> getAttendanceSummary(String employee) async {
-    final now = DateTime.now();
-    final monthStart = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
-    final today = now.toIso8601String().split('T')[0];
-    final list = await getAttendance(employee, fromDate: monthStart, toDate: today);
-    final summary = <String, int>{
-      'Present': 0, 'Absent': 0, 'On Leave': 0, 'Half Day': 0,
-    };
-    for (final a in list) {
-      final s = a['status']?.toString() ?? '';
-      summary[s] = (summary[s] ?? 0) + 1;
-    }
-    return summary;
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════
   // LEAVE METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
@@ -760,6 +747,49 @@ class ErpNextApiService {
     await _callMobile('notification.mark_as_read', body: {
       'notification_name': notificationName,
     });
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // OVERTIME & ENHANCED SHIFT ATTENDANCE METHODS
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  /// Returns attendance summary + overtime info + daily log for a date range.
+  Future<Map<String, dynamic>> getAttendanceSummary(
+    String employee, {
+    required String fromDate,
+    required String toDate,
+  }) async {
+    final data = await _callMobile('overtime.get_attendance_summary', body: {
+      'employee': employee,
+      'from_date': fromDate,
+      'to_date': toDate,
+    });
+    return data is Map<String, dynamic> ? data : {};
+  }
+
+  /// Returns list of overtime slips for an employee.
+  Future<List<dynamic>> getOvertimeSlips(
+    String employee, {
+    String? fromDate,
+    String? toDate,
+    int limit = 20,
+  }) async {
+    final body = <String, dynamic>{'employee': employee, 'limit': limit};
+    if (fromDate != null) body['from_date'] = fromDate;
+    if (toDate != null) body['to_date'] = toDate;
+    final data = await _callMobile('overtime.get_overtime_slips', body: body);
+    return data is List ? data : [];
+  }
+
+  /// Returns monthly overtime trend (12 months) for a year — for charts.
+  Future<Map<String, dynamic>> getMonthlyOvertimeTrend(
+    String employee, {
+    int? year,
+  }) async {
+    final body = <String, dynamic>{'employee': employee};
+    if (year != null) body['year'] = year;
+    final data = await _callMobile('overtime.get_monthly_overtime_trend', body: body);
+    return data is Map<String, dynamic> ? data : {};
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

@@ -9,6 +9,7 @@ class AppTheme {
   static const Color accent = Color(0xFF8BC34A);       // Match Systems Green
   static const Color accentDark = Color(0xFF689F38);   // Dark Green
   static const Color accentOrange = Color(0xFFFF7043); // Orange (alerts)
+  static const Color otPrimary = Color(0xFF6D28D9);    // Overtime Purple
 
   // Surface & Background
   static const Color surface = Color(0xFFF5F8FA);
