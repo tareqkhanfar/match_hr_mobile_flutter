@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/locale_provider.dart';
+import 'providers/settings_provider.dart';
 import 'utils/theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
@@ -28,6 +29,7 @@ class MatchSystemsApp extends StatelessWidget {
       providers: [
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
+        ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
       ],
       child: Consumer<LocaleProvider>(
         builder: (_, localeProvider, __) => MaterialApp(
