@@ -6,9 +6,12 @@ import 'l10n/app_localizations.dart';
 import 'providers/auth_provider.dart';
 import 'providers/locale_provider.dart';
 import 'providers/settings_provider.dart';
+import 'providers/license_provider.dart';
+import 'services/erpnext_api_service.dart';
 import 'utils/theme.dart';
 import 'screens/login_screen.dart';
 import 'screens/home_screen.dart';
+import 'screens/license_screen.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,6 +30,7 @@ class MatchSystemsApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
+        ChangeNotifierProvider(create: (_) => LicenseProvider()),
         ChangeNotifierProvider(create: (_) => AuthProvider()),
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
@@ -78,12 +82,38 @@ class _SplashScreenState extends State<SplashScreen>
   Future<void> _check() async {
     await Future.delayed(const Duration(seconds: 2));
     if (!mounted) return;
+
+    // ── Step 1: License check ───────────────────────────────────────────────
+    final license = context.read<LicenseProvider>();
+    await license.init();
+    if (!mounted) return;
+
+    if (license.status == LicenseStatus.notActivated) {
+      _navigateTo(const LicenseActivationScreen());
+      return;
+    }
+
+    if (license.status == LicenseStatus.expired) {
+      _navigateTo(const LicenseExpiredScreen());
+      return;
+    }
+
+    // ── Step 2: Set ERP site URL from license ───────────────────────────────
+    final erpUrl = license.erpSiteUrl;
+    if (erpUrl.isNotEmpty) {
+      ErpNextApiService().setBaseUrl(erpUrl);
+    }
+
+    // ── Step 3: Auth check ──────────────────────────────────────────────────
     final auth = context.read<AuthProvider>();
     await auth.checkAuth();
     if (!mounted) return;
+    _navigateTo(auth.isAuthenticated ? const HomeScreen() : const LoginScreen());
+  }
+
+  void _navigateTo(Widget screen) {
     Navigator.of(context).pushReplacement(PageRouteBuilder(
-        pageBuilder: (_, __, ___) =>
-            auth.isAuthenticated ? const HomeScreen() : const LoginScreen(),
+        pageBuilder: (_, __, ___) => screen,
         transitionsBuilder: (_, a, __, c) =>
             FadeTransition(opacity: a, child: c),
         transitionDuration: const Duration(milliseconds: 500)));
@@ -160,5 +190,34 @@ class _SplashScreenState extends State<SplashScreen>
                                       strokeWidth: 2.5,
                                       color: Colors.white.withValues(alpha: 0.6))),
                             ]))))));
+  }
+}
+
+// =============================================================================
+// License-aware wrapper — listens to license status changes and redirects
+// =============================================================================
+
+class LicenseGate extends StatelessWidget {
+  final Widget child;
+  const LicenseGate({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final license = context.watch<LicenseProvider>();
+
+    switch (license.status) {
+      case LicenseStatus.notActivated:
+        return const LicenseActivationScreen();
+      case LicenseStatus.expired:
+        return const LicenseExpiredScreen();
+      case LicenseStatus.checking:
+        return const Scaffold(
+          body: Center(child: CircularProgressIndicator()),
+        );
+      case LicenseStatus.active:
+      case LicenseStatus.grace:
+      case LicenseStatus.networkError:
+        return child;
+    }
   }
 }

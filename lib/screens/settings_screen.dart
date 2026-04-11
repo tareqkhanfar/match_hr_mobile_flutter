@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
+import '../providers/license_provider.dart';
 import '../providers/locale_provider.dart';
 import '../providers/settings_provider.dart';
 import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
+import 'license_screen.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -279,6 +281,12 @@ class SettingsScreen extends StatelessWidget {
             ),
           ]),
 
+          const SizedBox(height: 20),
+
+          // ── License Info ──────────────────────────────────────────────────
+          _SectionHeader(title: l.t('licenseInfo'), icon: Icons.verified_rounded),
+          _buildLicenseCard(context, l),
+
           const SizedBox(height: 40),
 
           // ── App Info ───────────────────────────────────────────────────────
@@ -296,6 +304,110 @@ class SettingsScreen extends StatelessWidget {
             ]),
           ),
           const SizedBox(height: 80),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLicenseCard(BuildContext context, AppLocalizations l) {
+    final license = context.watch<LicenseProvider>();
+    final code = license.licenseCode;
+    final customer = license.customerName;
+    final validTo = license.validTo;
+    final siteUrl = license.boundSiteUrl;
+
+    return _SettingsCard(children: [
+      ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+              color: AppTheme.success.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.check_circle_rounded,
+              color: AppTheme.success, size: 20),
+        ),
+        title: Text(
+          customer.isNotEmpty ? customer : l.t('licenseActive'),
+          style: const TextStyle(
+              fontSize: 14, fontWeight: FontWeight.w600,
+              color: AppTheme.textPrimary),
+        ),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (code.isNotEmpty)
+              Text(code,
+                  style: const TextStyle(
+                      fontSize: 11, fontFamily: 'monospace',
+                      color: AppTheme.textSecondary)),
+            if (validTo.isNotEmpty)
+              Text('${l.t('licenseValidTo')}: $validTo',
+                  style: const TextStyle(
+                      fontSize: 11, color: AppTheme.textSecondary)),
+            if (siteUrl.isNotEmpty)
+              Text(siteUrl,
+                  style: const TextStyle(
+                      fontSize: 11, color: AppTheme.textLight)),
+          ],
+        ),
+      ),
+      _Divider(),
+      ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+        leading: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+              color: AppTheme.error.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.link_off_rounded,
+              color: AppTheme.error, size: 20),
+        ),
+        title: Text(l.t('licenseDeactivate'),
+            style: const TextStyle(
+                fontSize: 14, fontWeight: FontWeight.w600,
+                color: AppTheme.error)),
+        subtitle: Text(l.t('licenseDeactivateSub'),
+            style: const TextStyle(
+                fontSize: 12, color: AppTheme.textSecondary)),
+        trailing: const Icon(Icons.chevron_right_rounded,
+            color: AppTheme.textLight, size: 20),
+        onTap: () => _confirmDeactivate(context, l, license),
+      ),
+    ]);
+  }
+
+  void _confirmDeactivate(
+      BuildContext context, AppLocalizations l, LicenseProvider license) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Text(l.t('licenseDeactivate'),
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        content: Text(l.t('licenseDeactivateConfirm'),
+            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l.t('cancel'),
+                style: const TextStyle(color: AppTheme.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await license.deactivate();
+              if (context.mounted) {
+                Navigator.of(context).pushAndRemoveUntil(
+                  MaterialPageRoute(
+                      builder: (_) => const LicenseActivationScreen()),
+                  (_) => false,
+                );
+              }
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
+            child: Text(l.t('licenseDeactivate')),
+          ),
         ],
       ),
     );

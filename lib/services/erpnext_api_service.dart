@@ -17,7 +17,8 @@ class ErpNextApiService {
   factory ErpNextApiService() => _instance;
   ErpNextApiService._internal();
 
-  static const String _baseUrl = 'https://test2.matchprosys.com';
+  static const String _defaultBaseUrl = 'https://test2.matchprosys.com';
+  String _baseUrl = _defaultBaseUrl;
 
   final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
@@ -33,6 +34,12 @@ class ErpNextApiService {
 
   // Public getters
   String get baseUrl => _baseUrl;
+
+  /// Set the ERP site URL dynamically (from license bound_site_url)
+  void setBaseUrl(String url) {
+    // Remove trailing slash if present
+    _baseUrl = url.endsWith('/') ? url.substring(0, url.length - 1) : url;
+  }
   Map<String, dynamic>? get currentUser => _currentUser;
 
   // ═══════════════════════════════════════════════════════════════════════════
