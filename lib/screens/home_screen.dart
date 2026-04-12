@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   const Icon(Icons.notifications_outlined, color: AppTheme.info, size: 18),
                   const SizedBox(width: 10),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(n['subject'] ?? l.t('notification'),
+                    Text(stripHtml(n['subject']) .isNotEmpty ? stripHtml(n['subject']) : l.t('notification'),
                         style: TextStyle(fontSize: 13,
                             fontWeight: isRead ? FontWeight.w500 : FontWeight.w700),
                         maxLines: 1, overflow: TextOverflow.ellipsis),

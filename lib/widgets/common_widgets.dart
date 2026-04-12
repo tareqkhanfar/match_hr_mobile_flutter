@@ -318,3 +318,21 @@ class DateHelper {
         RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
   }
 }
+
+/// Strips HTML tags from a string and decodes common HTML entities.
+String stripHtml(String? input) {
+  if (input == null || input.isEmpty) return '';
+  // Remove all HTML tags
+  var text = input.replaceAll(RegExp(r'<[^>]+>'), ' ');
+  // Collapse multiple spaces
+  text = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+  // Decode common HTML entities
+  text = text
+      .replaceAll('&amp;', '&')
+      .replaceAll('&lt;', '<')
+      .replaceAll('&gt;', '>')
+      .replaceAll('&quot;', '"')
+      .replaceAll('&#39;', "'")
+      .replaceAll('&nbsp;', ' ');
+  return text;
+}

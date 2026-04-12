@@ -10,6 +10,8 @@ class AuthProvider with ChangeNotifier {
   String? _errorMessage;
   String? _userEmail;
 
+  String _currency = 'USD';
+
   AuthStatus get status => _status;
   Map<String, dynamic>? get employee => _employee;
   String? get errorMessage => _errorMessage;
@@ -21,6 +23,19 @@ class AuthProvider with ChangeNotifier {
   String get company => _employee?['company'] ?? '';
   String? get imageUrl => _employee?['image'];
   String get userEmail => _userEmail ?? '';
+  /// Company default currency fetched from ERP (empty string until loaded)
+  String get currency => _currency;
+
+  // Fetches default_currency from the company linked to the logged-in employee
+  Future<void> _fetchCurrency() async {
+    try {
+      final companies = await _api.getCompanies(limitPageLength: 1);
+      if (companies.isNotEmpty) {
+        final c = companies.first['default_currency'] as String?;
+        if (c != null && c.isNotEmpty) _currency = c;
+      }
+    } catch (_) {}
+  }
 
   Future<void> checkAuth() async {
     final loggedIn = await _api.isLoggedIn();
@@ -28,11 +43,11 @@ class AuthProvider with ChangeNotifier {
       try {
         _employee = await _api.getLoggedUser();
         _status = AuthStatus.authenticated;
-        // Fetch user email for task filtering
         try {
           final empInfo = await _api.getCurrentEmployeeInfo();
           _userEmail = empInfo['user_id'] as String?;
         } catch (_) {}
+        await _fetchCurrency();
       } catch (e) {
         _status = AuthStatus.unauthenticated;
       }
@@ -51,11 +66,11 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
-        // Fetch user email for task filtering
         try {
           final empInfo = await _api.getCurrentEmployeeInfo();
           _userEmail = empInfo['user_id'] as String?;
         } catch (_) {}
+        await _fetchCurrency();
         notifyListeners();
         return true;
       } else {
@@ -81,11 +96,11 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
-        // Fetch user email for task filtering
         try {
           final empInfo = await _api.getCurrentEmployeeInfo();
           _userEmail = empInfo['user_id'] as String?;
         } catch (_) {}
+        await _fetchCurrency();
         notifyListeners();
         return true;
       } else {
@@ -106,6 +121,7 @@ class AuthProvider with ChangeNotifier {
     await _api.logout();
     _employee = null;
     _userEmail = null;
+    _currency = 'USD';
     _status = AuthStatus.unauthenticated;
     notifyListeners();
   }

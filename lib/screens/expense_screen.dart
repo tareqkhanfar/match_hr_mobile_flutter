@@ -142,7 +142,6 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
     try {
       await _api.createDoc('Expense Claim', {
         'employee': context.read<AuthProvider>().employeeId,
-        'expense_type': type,
         'posting_date': date.toIso8601String().split('T')[0],
         'expenses': [
           {

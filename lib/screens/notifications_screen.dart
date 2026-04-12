@@ -105,7 +105,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                                 color: read ? AppTheme.textLight : AppTheme.info,
                                 size: 20),
                           ),
-                          title: Text(n['subject'] ?? l.t('notification'),
+                          title: Text(stripHtml(n['subject']).isNotEmpty ? stripHtml(n['subject']) : l.t('notification'),
                               style: TextStyle(
                                   fontSize: 14,
                                   fontWeight: read

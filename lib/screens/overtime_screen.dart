@@ -194,7 +194,7 @@ class _OvertimeScreenState extends State<OvertimeScreen>
     final present = (_summary['present'] as num?)?.toInt() ?? 0;
     final total = (_summary['total_days'] as num?)?.toInt() ?? 0;
     final attPct = total > 0 ? (present * 100 / total).round() : 0;
-    final currency = l.t('currency');
+    final currency = context.read<AuthProvider>().currency;
 
     return Container(
       decoration: const BoxDecoration(
@@ -633,7 +633,7 @@ class _OvertimeDetailCard extends StatelessWidget {
     final rate = (overtime['hourly_rate'] as num?)?.toDouble() ?? 0;
     final hours = (overtime['total_overtime_hours'] as num?)?.toDouble() ?? 0;
     final amount = (overtime['total_overtime_amount'] as num?)?.toDouble() ?? 0;
-    final currency = l.t('currency');
+    final currency = context.read<AuthProvider>().currency;
 
     return Container(
       decoration: BoxDecoration(
@@ -1104,7 +1104,7 @@ class _OvertimeSlipTile extends StatelessWidget {
     final amount = (slip['overtime_amount'] as num?)?.toDouble() ?? 0;
     final docstatus = (slip['docstatus'] as num?)?.toInt() ?? 0;
     final statusLabel = docstatus == 1 ? 'Submitted' : docstatus == 0 ? 'Draft' : 'Cancelled';
-    final currency = l.t('currency');
+    final currency = context.read<AuthProvider>().currency;
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),

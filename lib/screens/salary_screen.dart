@@ -36,6 +36,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
 
   Future<void> _showDetail(String name) async {
     final l = AppLocalizations.of(context);
+    final currency = context.read<AuthProvider>().currency;
     try {
       final slip = await _api.getDoc('Salary Slip', name);
       if (!mounted) return;
@@ -82,7 +83,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                           color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 14)),
                   Text(
-                      '${DateHelper.formatCurrency(slip['net_pay'])} JOD',
+                      '${DateHelper.formatCurrency(slip['net_pay'])} $currency',
                       style: const TextStyle(
                           color: Colors.white,
                           fontSize: 32,
@@ -109,18 +110,18 @@ class _SalaryScreenState extends State<SalaryScreen> {
                       fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ...earnings
-                  .map((e) => _row(e['salary_component'] ?? '', e['amount'], true)),
+                  .map((e) => _row(e['salary_component'] ?? '', e['amount'], true, currency)),
               const Divider(height: 24),
-              _row(l.t('totalEarnings'), slip['gross_pay'], true, bold: true),
+              _row(l.t('totalEarnings'), slip['gross_pay'], true, currency, bold: true),
               const SizedBox(height: 20),
               Text(l.t('deductions'),
                   style: const TextStyle(
                       fontSize: 16, fontWeight: FontWeight.w700)),
               const SizedBox(height: 8),
               ...deductions
-                  .map((d) => _row(d['salary_component'] ?? '', d['amount'], false)),
+                  .map((d) => _row(d['salary_component'] ?? '', d['amount'], false, currency)),
               const Divider(height: 24),
-              _row(l.t('totalDeductions'), slip['total_deduction'], false,
+              _row(l.t('totalDeductions'), slip['total_deduction'], false, currency,
                   bold: true),
               const SizedBox(height: 32),
             ]),
@@ -140,7 +141,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
             style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
       ]);
 
-  Widget _row(String label, dynamic amount, bool earn, {bool bold = false}) =>
+  Widget _row(String label, dynamic amount, bool earn, String currency, {bool bold = false}) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
@@ -149,7 +150,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                   fontSize: 14,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w400)),
           Text(
-              '${earn ? '+' : '-'}${DateHelper.formatCurrency(amount)} JOD',
+              '${earn ? '+' : '-'}${DateHelper.formatCurrency(amount)} $currency',
               style: TextStyle(
                   fontSize: 14,
                   fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
@@ -160,6 +161,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final currency = context.watch<AuthProvider>().currency;
     return Scaffold(
       appBar: AppBar(title: Text(l.t('salarySlips'))),
       body: RefreshIndicator(
@@ -206,7 +208,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                                             fontWeight: FontWeight.w600)),
                                     const SizedBox(height: 4),
                                     Text(
-                                        '${l.t('grossPay')}: ${DateHelper.formatCurrency(s['gross_pay'])} JOD',
+                                        '${l.t('grossPay')}: ${DateHelper.formatCurrency(s['gross_pay'])} $currency',
                                         style: const TextStyle(
                                             fontSize: 12,
                                             color: AppTheme.textSecondary)),
@@ -216,7 +218,7 @@ class _SalaryScreenState extends State<SalaryScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.end,
                                 children: [
                                   Text(
-                                      '${DateHelper.formatCurrency(s['net_pay'])} JOD',
+                                      '${DateHelper.formatCurrency(s['net_pay'])} $currency',
                                       style: const TextStyle(
                                           fontSize: 18,
                                           fontWeight: FontWeight.w800)),
