@@ -66,7 +66,8 @@ class _ReportsScreenState extends State<ReportsScreen>
               'name',
               'leave_type',
               'total_leaves_allocated',
-              'unused_leaves'
+              'unused_leaves',
+              'new_leaves_allocated'
             ],
             filters: [
               ['employee', '=', eid],
@@ -97,12 +98,33 @@ class _ReportsScreenState extends State<ReportsScreen>
             ],
             orderBy: 'posting_date asc',
             limitPageLength: 6).catchError((_) => <dynamic>[]),
+        _api.getList('Leave Application',
+            fields: ['leave_type', 'total_leave_days'],
+            filters: [
+              ['employee', '=', eid],
+              ['status', '=', 'Approved'],
+              ['docstatus', '=', 1],
+            ],
+            limitPageLength: 100).catchError((_) => <dynamic>[]),
       ]);
 
       _attHistory = results[0];
-      _leaveBals = results[1];
       _expenses = results[2];
       _salarySlips = results[3];
+
+      // Compute used leaves from approved Leave Applications
+      final leaveApps = results[4];
+      final Map<String, double> usedByType = {};
+      for (final la in leaveApps) {
+        final lt = la['leave_type']?.toString() ?? '';
+        final days = double.tryParse(la['total_leave_days']?.toString() ?? '0') ?? 0;
+        usedByType[lt] = (usedByType[lt] ?? 0) + days;
+      }
+      // Merge used days into leave allocations
+      _leaveBals = results[1].map((b) {
+        final lt = b['leave_type']?.toString() ?? '';
+        return {...(b as Map<String, dynamic>), '_used': usedByType[lt] ?? 0.0};
+      }).toList();
 
       _attSummary = {};
       for (final a in _attHistory) {
@@ -251,10 +273,8 @@ class _ReportsScreenState extends State<ReportsScreen>
                               b['total_leaves_allocated']?.toString() ??
                                   '0') ??
                           0;
-                      final unused =
-                          double.tryParse(b['unused_leaves']?.toString() ?? '0') ??
-                              0;
-                      final used = alloc - unused;
+                      final used = (b['_used'] as double?) ?? 0.0;
+                      final unused = (alloc - used).clamp(0.0, alloc);
                       final prog =
                           alloc > 0 ? (used / alloc).clamp(0.0, 1.0) : 0.0;
                       final color = prog > 0.8
@@ -383,10 +403,7 @@ class _ReportsScreenState extends State<ReportsScreen>
                     final alloc = double.tryParse(
                             b['total_leaves_allocated']?.toString() ?? '0') ??
                         0;
-                    final unused =
-                        double.tryParse(b['unused_leaves']?.toString() ?? '0') ??
-                            0;
-                    final used = alloc - unused;
+                    final used = (b['_used'] as double?) ?? 0.0;
                     return BarChartGroupData(x: i, barRods: [
                       BarChartRodData(
                           toY: alloc,

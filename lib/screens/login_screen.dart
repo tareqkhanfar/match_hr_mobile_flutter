@@ -16,23 +16,14 @@ class _LoginScreenState extends State<LoginScreen> {
   final _formKey = GlobalKey<FormState>();
   final _userCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
-  final _apiKeyCtrl = TextEditingController();
-  final _apiSecretCtrl = TextEditingController();
   bool _obscure = true;
-  bool _useApiKeys = false;
 
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
     final auth = context.read<AuthProvider>();
     final l = AppLocalizations.of(context);
-    final bool success;
-    if (_useApiKeys) {
-      success = await auth.loginWithApiKeys(
-          _apiKeyCtrl.text.trim(), _apiSecretCtrl.text.trim());
-    } else {
-      success =
-          await auth.login(_userCtrl.text.trim(), _passCtrl.text.trim());
-    }
+    final success =
+        await auth.login(_userCtrl.text.trim(), _passCtrl.text.trim());
     if (success && mounted) {
       Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (_) => const HomeScreen()));
@@ -215,108 +206,52 @@ class _LoginScreenState extends State<LoginScreen> {
                                             color: AppTheme.textSecondary)),
                                   ),
                                   const SizedBox(height: 20),
-                                  // Auth mode selector
-                                  Container(
-                                    padding: const EdgeInsets.all(4),
-                                    decoration: BoxDecoration(
-                                      color: AppTheme.surface,
-                                      borderRadius:
-                                          BorderRadius.circular(12),
+                                  TextFormField(
+                                    controller: _userCtrl,
+                                    keyboardType:
+                                        TextInputType.emailAddress,
+                                    textInputAction: TextInputAction.next,
+                                    decoration: InputDecoration(
+                                      labelText: l.t('username'),
+                                      prefixIcon: const Icon(
+                                          Icons.person_outline,
+                                          color: AppTheme.primary),
                                     ),
-                                    child: Row(children: [
-                                      Expanded(
-                                          child: _modeBtn(
-                                              l.t('passwordAuth'),
-                                              !_useApiKeys,
-                                              () => setState(() =>
-                                                  _useApiKeys = false))),
-                                      Expanded(
-                                          child: _modeBtn(
-                                              l.t('apiKeyAuth'),
-                                              _useApiKeys,
-                                              () => setState(() =>
-                                                  _useApiKeys = true))),
-                                    ]),
+                                    validator: (v) =>
+                                        v == null || v.isEmpty
+                                            ? l.t('required')
+                                            : null,
                                   ),
-                                  const SizedBox(height: 20),
-                                  if (!_useApiKeys) ...[
-                                    TextFormField(
-                                      controller: _userCtrl,
-                                      keyboardType:
-                                          TextInputType.emailAddress,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: InputDecoration(
-                                        labelText: l.t('username'),
-                                        prefixIcon: const Icon(
-                                            Icons.person_outline,
-                                            color: AppTheme.primary),
-                                      ),
-                                      validator: (v) =>
-                                          v == null || v.isEmpty
-                                              ? l.t('required')
-                                              : null,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextFormField(
-                                      controller: _passCtrl,
-                                      obscureText: _obscure,
-                                      textInputAction: TextInputAction.done,
-                                      onFieldSubmitted: (_) =>
-                                          _handleLogin(),
-                                      decoration: InputDecoration(
-                                        labelText: l.t('password'),
-                                        prefixIcon: const Icon(
-                                            Icons.lock_outline,
-                                            color: AppTheme.primary),
-                                        suffixIcon: IconButton(
-                                          icon: Icon(
-                                            _obscure
-                                                ? Icons
-                                                    .visibility_off_outlined
-                                                : Icons
-                                                    .visibility_outlined,
-                                            color: AppTheme.textSecondary,
-                                          ),
-                                          onPressed: () => setState(
-                                              () => _obscure = !_obscure),
+                                  const SizedBox(height: 14),
+                                  TextFormField(
+                                    controller: _passCtrl,
+                                    obscureText: _obscure,
+                                    textInputAction: TextInputAction.done,
+                                    onFieldSubmitted: (_) =>
+                                        _handleLogin(),
+                                    decoration: InputDecoration(
+                                      labelText: l.t('password'),
+                                      prefixIcon: const Icon(
+                                          Icons.lock_outline,
+                                          color: AppTheme.primary),
+                                      suffixIcon: IconButton(
+                                        icon: Icon(
+                                          _obscure
+                                              ? Icons
+                                                  .visibility_off_outlined
+                                              : Icons
+                                                  .visibility_outlined,
+                                          color: AppTheme.textSecondary,
                                         ),
+                                        onPressed: () => setState(
+                                            () => _obscure = !_obscure),
                                       ),
-                                      validator: (v) =>
-                                          v == null || v.isEmpty
-                                              ? l.t('required')
-                                              : null,
                                     ),
-                                  ] else ...[
-                                    TextFormField(
-                                      controller: _apiKeyCtrl,
-                                      textInputAction: TextInputAction.next,
-                                      decoration: InputDecoration(
-                                        labelText: l.t('apiKey'),
-                                        prefixIcon: const Icon(
-                                            Icons.key_outlined,
-                                            color: AppTheme.primary),
-                                      ),
-                                      validator: (v) =>
-                                          v == null || v.isEmpty
-                                              ? l.t('required')
-                                              : null,
-                                    ),
-                                    const SizedBox(height: 14),
-                                    TextFormField(
-                                      controller: _apiSecretCtrl,
-                                      obscureText: true,
-                                      decoration: InputDecoration(
-                                        labelText: l.t('apiSecret'),
-                                        prefixIcon: const Icon(
-                                            Icons.vpn_key_outlined,
-                                            color: AppTheme.primary),
-                                      ),
-                                      validator: (v) =>
-                                          v == null || v.isEmpty
-                                              ? l.t('required')
-                                              : null,
-                                    ),
-                                  ],
+                                    validator: (v) =>
+                                        v == null || v.isEmpty
+                                            ? l.t('required')
+                                            : null,
+                                  ),
                                   const SizedBox(height: 24),
                                   // Sign In button
                                   SizedBox(
@@ -349,7 +284,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 24),
-                      Text(l.t('poweredByErpNext'),
+                      Text(l.t('poweredBy'),
                           style: TextStyle(
                               color: Colors.white.withValues(alpha: 0.5),
                               fontSize: 11)),
@@ -364,35 +299,4 @@ class _LoginScreenState extends State<LoginScreen> {
       ),
     );
   }
-
-  Widget _modeBtn(String label, bool selected, VoidCallback onTap) =>
-      GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? Colors.white : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-            boxShadow: selected
-                ? [
-                    BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.08),
-                        blurRadius: 8,
-                        offset: const Offset(0, 2))
-                  ]
-                : [],
-          ),
-          child: Center(
-              child: Text(label,
-                  style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: selected
-                          ? FontWeight.w700
-                          : FontWeight.w500,
-                      color: selected
-                          ? AppTheme.primary
-                          : AppTheme.textSecondary))),
-        ),
-      );
 }

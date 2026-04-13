@@ -345,7 +345,7 @@ class _LicenseActivationScreenState extends State<LicenseActivationScreen>
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    l.t('poweredByErpNext'),
+                    l.t('poweredBy'),
                     style: TextStyle(
                       fontSize: 11,
                       color: Colors.white.withValues(alpha: 0.4),

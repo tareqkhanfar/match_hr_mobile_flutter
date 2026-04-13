@@ -217,7 +217,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             const SizedBox(height: 32),
             const Text('Match HR v1.0.0',
                 style: TextStyle(fontSize: 12, color: AppTheme.textLight)),
-            Text(l.t('poweredByErpNext'),
+            Text(l.t('poweredBy'),
                 style: const TextStyle(
                     fontSize: 11, color: AppTheme.textLight)),
             const SizedBox(height: 100),

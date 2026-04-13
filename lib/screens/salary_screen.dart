@@ -67,8 +67,6 @@ class _SalaryScreenState extends State<SalaryScreen> {
               Text(l.t('salarySlipDetails'),
                   style: const TextStyle(
                       fontSize: 20, fontWeight: FontWeight.w700)),
-              Text(DateHelper.formatDate(slip['posting_date']),
-                  style: const TextStyle(color: AppTheme.textSecondary)),
               const SizedBox(height: 24),
               Container(
                 width: double.infinity,
@@ -94,9 +92,13 @@ class _SalaryScreenState extends State<SalaryScreen> {
               if (slip['start_date'] != null || slip['end_date'] != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                    Text('${DateHelper.formatDate(slip['start_date'])} — ${DateHelper.formatDate(slip['end_date'])}',
-                        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary)),
+                  child: Row(children: [
+                    Text(l.t('salaryPeriod'),
+                        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text(
+                        '${DateHelper.formatDate(slip['start_date'])} — ${DateHelper.formatDate(slip['end_date'])}',
+                        style: const TextStyle(fontSize: 13, color: AppTheme.textSecondary))),
                   ]),
                 ),
               Row(mainAxisAlignment: MainAxisAlignment.spaceAround, children: [

@@ -34,10 +34,12 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   List<dynamic> _notifs = [];
   int _unreadCount = 0;
+  late DateTime _dashMonth;  // selected month for dashboard stats
 
   @override
   void initState() {
     super.initState();
+    _dashMonth = DateTime.now();
     // Apply default tab after first frame (settings may not be ready yet)
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _applyDefaultTab();
@@ -65,13 +67,10 @@ class _HomeScreenState extends State<HomeScreen> {
     try {
       final eid = context.read<AuthProvider>().employeeId;
       if (eid.isEmpty) { setState(() => _loading = false); return; }
-      final now = DateTime.now();
-      final monthStart = '${now.year}-${now.month.toString().padLeft(2, '0')}-01';
+      final monthStr = '${_dashMonth.year}-${_dashMonth.month.toString().padLeft(2, '0')}';
       final results = await Future.wait([
-        _api.getList('Attendance',
-            fields: ['name', 'status', 'attendance_date'],
-            filters: [['employee', '=', eid], ['attendance_date', '>=', monthStart]],
-            limitPageLength: 50).catchError((_) async => <dynamic>[]),
+        _api.getCheckinSummary(eid, month: monthStr)
+            .catchError((_) async => <String, dynamic>{}),
         _api.getList('Leave Application',
             fields: ['name', 'status'],
             filters: [['employee', '=', eid]],
@@ -83,16 +82,23 @@ class _HomeScreenState extends State<HomeScreen> {
         _api.getNotifications(limit: 5).catchError((_) async => <dynamic>[]),
         _api.getUnreadNotificationsCount().catchError((_) => 0),
       ]);
-      final att = results[0] as List<dynamic>;
+      final checkinData = results[0] as Map<String, dynamic>;
+      final summary = (checkinData['summary'] as Map<String, dynamic>?) ?? {};
       _notifs = results[3] as List<dynamic>;
       _unreadCount = results[4] as int;
       final leaveR = results[1] as List<dynamic>;
       final expR   = results[2] as List<dynamic>;
       _stats = {
-        'present': att.where((a) => a['status'] == 'Present').length,
-        'absent':  att.where((a) => a['status'] == 'Absent').length,
-        'onLeave': att.where((a) => a['status'] == 'On Leave').length,
-        'halfDay': att.where((a) => a['status'] == 'Half Day').length,
+        'present': summary['present'] ?? 0,
+        'absent':  summary['absent']  ?? 0,
+        'onLeave': summary['on_leave'] ?? 0,
+        'halfDay': summary['half_day'] ?? 0,
+        'lateEntries': summary['late_entries'] ?? 0,
+        'earlyExits': summary['early_exits'] ?? 0,
+        'totalHours': summary['total_working_hours'] ?? 0.0,
+        'avgHours': (summary['total_working_hours'] != null && summary['present'] != null && (summary['present'] as num) > 0)
+            ? (summary['total_working_hours'] as num) / (summary['present'] as num)
+            : 0.0,
         'leaves':  leaveR.where((l) => l['status'] == 'Open').length,
         'expenses': expR.where((e) => e['status'] == 'Draft').length,
       };
@@ -273,6 +279,62 @@ class _HomeScreenState extends State<HomeScreen> {
 
         SliverToBoxAdapter(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
 
+          // Month picker
+          if (s.isVisible(AppSection.dashStats) || s.isVisible(AppSection.dashChart))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Row(children: [
+                IconButton(
+                  icon: const Icon(Icons.chevron_left, color: AppTheme.primary),
+                  onPressed: () {
+                    setState(() => _dashMonth = DateTime(_dashMonth.year, _dashMonth.month - 1));
+                    _load();
+                  },
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                ),
+                Expanded(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final picked = await showDatePicker(
+                        context: context,
+                        initialDate: _dashMonth,
+                        firstDate: DateTime(2020),
+                        lastDate: DateTime.now(),
+                        initialDatePickerMode: DatePickerMode.year,
+                      );
+                      if (picked != null) {
+                        setState(() => _dashMonth = DateTime(picked.year, picked.month));
+                        _load();
+                      }
+                    },
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primary.withValues(alpha: 0.06),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Center(child: Text(
+                        '${_monthName(_dashMonth.month, l)} ${_dashMonth.year}',
+                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppTheme.primary),
+                      )),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.chevron_right, color: AppTheme.primary),
+                  onPressed: _dashMonth.year == DateTime.now().year && _dashMonth.month == DateTime.now().month
+                      ? null
+                      : () {
+                          setState(() => _dashMonth = DateTime(_dashMonth.year, _dashMonth.month + 1));
+                          _load();
+                        },
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                ),
+              ]),
+            ),
+
           // Stats row
           if (s.isVisible(AppSection.dashStats))
             Padding(
@@ -282,13 +344,13 @@ class _HomeScreenState extends State<HomeScreen> {
                       padding: EdgeInsets.symmetric(vertical: 20),
                       child: CircularProgressIndicator()))
                   : Row(children: [
-                      _statChip(l.t('present'), _stats['present'] ?? 0, AppTheme.success),
+                      _statChip(l.t('present'), _intStat('present'), AppTheme.success),
                       const SizedBox(width: 10),
-                      _statChip(l.t('absent'),  _stats['absent']  ?? 0, AppTheme.error),
+                      _statChip(l.t('absent'),  _intStat('absent'), AppTheme.error),
                       const SizedBox(width: 10),
-                      _statChip(l.t('onLeave'), _stats['onLeave'] ?? 0, AppTheme.info),
+                      _statChip(l.t('onLeave'), _intStat('onLeave'), AppTheme.info),
                       const SizedBox(width: 10),
-                      _statChip(l.t('halfDay'), _stats['halfDay'] ?? 0, AppTheme.warning),
+                      _statChip(l.t('halfDay'), _intStat('halfDay'), AppTheme.warning),
                     ]),
             ),
 
@@ -451,6 +513,14 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  int _intStat(String key) => (_stats[key] is num) ? (_stats[key] as num).toInt() : 0;
+
+  String _monthName(int month, AppLocalizations l) {
+    const en = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const ar = ['', 'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    return l.isArabic ? ar[month] : en[month];
+  }
+
   String _greeting(AppLocalizations l) {
     final h = DateTime.now().hour;
     if (h < 12) return l.t('goodMorning');
@@ -478,10 +548,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _attendanceChart(AppLocalizations l) {
-    final present = (_stats['present'] ?? 0) as int;
-    final absent  = (_stats['absent']  ?? 0) as int;
-    final onLeave = (_stats['onLeave'] ?? 0) as int;
-    final halfDay = (_stats['halfDay'] ?? 0) as int;
+    final present = _intStat('present');
+    final absent  = _intStat('absent');
+    final onLeave = _intStat('onLeave');
+    final halfDay = _intStat('halfDay');
     final total   = present + absent + onLeave + halfDay;
     if (total == 0) return const SizedBox.shrink();
     const ts = TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700);

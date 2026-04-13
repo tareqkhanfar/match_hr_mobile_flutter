@@ -18,7 +18,7 @@ class AppLocalizations {
       // App
       'appName': 'Match HR',
       'appTagline': 'Employee Portal',
-      'poweredByErpNext': 'Powered by ERPNext',
+      'poweredBy': 'Powered by Match Systems',
       'language': 'العربية',
       // Auth
       'signIn': 'Sign In',
@@ -130,6 +130,7 @@ class AppLocalizations {
       'totalWorkingDays': 'Working Days',
       'paymentDays': 'Payment Days',
       'absentDays': 'Absent Days',
+      'salaryPeriod': 'Salary Period',
       'noSalarySlips': 'No Salary Slips',
       'salarySlipsHere': 'Your salary slips will appear here',
       // Tasks
@@ -210,6 +211,7 @@ class AppLocalizations {
       'advanceAmount': 'Advance Amount',
       'paidAmount': 'Paid Amount',
       'purpose': 'Purpose',
+      'returnAmount': 'Return Amount',
       'noAdvances': 'No Advances',
       'advancesWillAppear': 'Your advances will appear here',
       // Checkin
@@ -333,7 +335,7 @@ class AppLocalizations {
       // App
       'appName': 'ماتش HR',
       'appTagline': 'بوابة الموظفين',
-      'poweredByErpNext': 'مدعوم بـ ERPNext',
+      'poweredBy': 'مدعوم بواسطة ماتش سيستمز',
       'language': 'English',
       // Auth
       'signIn': 'تسجيل الدخول',
@@ -437,14 +439,15 @@ class AppLocalizations {
       'salarySlips': 'قسائم الراتب',
       'salarySlipDetails': 'تفاصيل قسيمة الراتب',
       'netPay': 'صافي الراتب',
-      'earnings': 'الأرباح',
+      'earnings': 'المكاسب',
       'deductions': 'الخصومات',
-      'totalEarnings': 'إجمالي الأرباح',
+      'totalEarnings': 'إجمالي المكاسب',
       'totalDeductions': 'إجمالي الخصومات',
       'grossPay': 'الإجمالي',
       'totalWorkingDays': 'أيام العمل',
       'paymentDays': 'أيام الدفع',
       'absentDays': 'أيام الغياب',
+      'salaryPeriod': 'تاريخ الراتب',
       'noSalarySlips': 'لا توجد قسائم راتب',
       'salarySlipsHere': 'ستظهر قسائم راتبك هنا',
       // Tasks
@@ -525,6 +528,7 @@ class AppLocalizations {
       'advanceAmount': 'مبلغ السلفة',
       'paidAmount': 'المبلغ المدفوع',
       'purpose': 'الغرض',
+      'returnAmount': 'المبلغ المسترجع',
       'noAdvances': 'لا يوجد سلف',
       'advancesWillAppear': 'ستظهر السلف الخاصة بك هنا',
       // Checkin

@@ -243,7 +243,7 @@ class _ExpenseScreenState extends State<ExpenseScreen> {
                                               fontSize: 13,
                                               color: AppTheme.textSecondary)),
                                       Text(
-                                          '${DateHelper.formatCurrency(e['total_claimed_amount'])} JOD',
+                                          '${DateHelper.formatCurrency(e['total_claimed_amount'])} ${context.read<AuthProvider>().currency}',
                                           style: const TextStyle(
                                               fontSize: 18,
                                               fontWeight: FontWeight.w700)),

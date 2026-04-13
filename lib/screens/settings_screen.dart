@@ -296,7 +296,7 @@ class SettingsScreen extends StatelessWidget {
                   style: TextStyle(
                       fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
               const SizedBox(height: 2),
-              Text(l.t('poweredByErpNext'),
+              Text(l.t('poweredBy'),
                   style: const TextStyle(fontSize: 11, color: AppTheme.textLight)),
               const SizedBox(height: 4),
               const Text('v1.0.0',

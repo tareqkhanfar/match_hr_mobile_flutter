@@ -774,6 +774,18 @@ class ErpNextApiService {
     return data is Map<String, dynamic> ? data : {};
   }
 
+  /// Checkin-based attendance summary for a given month.
+  Future<Map<String, dynamic>> getCheckinSummary(
+    String employee, {
+    required String month,
+  }) async {
+    final data = await _callMobile('attendance.get_checkin_summary', body: {
+      'employee': employee,
+      'month': month,
+    });
+    return data is Map<String, dynamic> ? data : {};
+  }
+
   /// Returns list of overtime slips for an employee.
   Future<List<dynamic>> getOvertimeSlips(
     String employee, {

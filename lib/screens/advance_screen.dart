@@ -139,13 +139,13 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
             ],
             // Amount details
             _amountRow(l.t('advanceAmount'), adv['advance_amount'],
-                AppTheme.primary),
+                AppTheme.primary, context.read<AuthProvider>().currency),
             _amountRow(
-                l.t('paidAmount'), adv['paid_amount'], AppTheme.success),
+                l.t('paidAmount'), adv['paid_amount'], AppTheme.success, context.read<AuthProvider>().currency),
             _amountRow(l.t('claimedAmount'), adv['claimed_amount'],
-                AppTheme.accentOrange),
+                AppTheme.accentOrange, context.read<AuthProvider>().currency),
             _amountRow(l.t('returnAmount'), adv['return_amount'],
-                AppTheme.textSecondary),
+                AppTheme.textSecondary, context.read<AuthProvider>().currency),
             const SizedBox(height: 32),
           ]),
         ),
@@ -153,7 +153,7 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
     );
   }
 
-  Widget _amountRow(String label, dynamic amount, Color color) => Padding(
+  Widget _amountRow(String label, dynamic amount, Color color, String currency) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Container(
           padding: const EdgeInsets.all(14),
@@ -165,7 +165,7 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
             Text(label,
                 style: const TextStyle(
                     fontSize: 13, color: AppTheme.textSecondary)),
-            Text('\$${DateHelper.formatCurrency(amount)}',
+            Text('${DateHelper.formatCurrency(amount)} $currency',
                 style: TextStyle(
                     fontSize: 16, fontWeight: FontWeight.w700, color: color)),
           ]),
@@ -266,7 +266,7 @@ class _AdvanceScreenState extends State<AdvanceScreen> {
                                                 color: AppTheme
                                                     .textSecondary)),
                                         Text(
-                                            '\$${DateHelper.formatCurrency(adv['advance_amount'])}',
+                                            '${DateHelper.formatCurrency(adv['advance_amount'])} ${context.read<AuthProvider>().currency}',
                                             style: const TextStyle(
                                                 fontSize: 18,
                                                 fontWeight:
