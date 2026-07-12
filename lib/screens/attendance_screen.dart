@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:nfc_manager/nfc_manager.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/erpnext_api_service.dart';
+import '../services/location_service.dart';
 import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
 
@@ -15,6 +18,7 @@ class AttendanceScreen extends StatefulWidget {
 
 class _AttendanceScreenState extends State<AttendanceScreen> {
   final _api = ErpNextApiService();
+  final _location = LocationService();
   bool _loading = true, _checking = false;
   bool _nfcAvailable = false;
 
@@ -125,15 +129,121 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   int get _halfDayCount => _log.where((r) => r['status'] == 'Half Day').length;
   int get _leaveCount   => _log.where((r) => r['status'] == 'On Leave').length;
 
+  /// Returns the most recent checkin DateTime for today, or null.
+  DateTime? get _lastCheckinTime {
+    for (final c in _checkins) {
+      final t = c['time'] != null ? DateTime.tryParse(c['time'].toString()) : null;
+      if (t != null) return t; // _checkins is ordered by time desc
+    }
+    return null;
+  }
+
+  /// Flutter-only guard: require at least 1 minute since the last check-in/out
+  /// so an accidental double-tap doesn't create a bogus record.
+  /// Returns true if the action is allowed.
+  bool _minGapOk() {
+    final last = _lastCheckinTime;
+    if (last == null) return true;
+    return DateTime.now().difference(last).abs() >= const Duration(minutes: 1);
+  }
+
+  /// Fetches GPS coordinates. Location is REQUIRED — on failure this shows a
+  /// localized message (with an "Open Settings" action where useful) and
+  /// returns null so the caller aborts the check-in/out.
+  Future<Position?> _getLocationOrThrow(AppLocalizations l) async {
+    try {
+      return await _location.getCurrentPosition();
+    } on LocationException catch (e) {
+      if (!mounted) return null;
+      switch (e.code) {
+        case LocationErrorCode.serviceDisabled:
+          _showLocationError(l.t('locationServiceDisabled'),
+              actionLabel: l.t('openSettings'),
+              onAction: _location.openLocationSettings);
+          break;
+        case LocationErrorCode.permissionDenied:
+          AppSnackBar.error(context, l.t('locationPermissionDenied'));
+          break;
+        case LocationErrorCode.permissionDeniedForever:
+          _showLocationError(l.t('locationPermissionDeniedForever'),
+              actionLabel: l.t('openSettings'),
+              onAction: _location.openAppSettings);
+          break;
+        case LocationErrorCode.timeout:
+          AppSnackBar.error(context, l.t('locationTimeout'));
+          break;
+        case LocationErrorCode.unknown:
+          AppSnackBar.error(context, l.t('locationRequired'));
+          break;
+      }
+      return null;
+    } catch (_) {
+      if (mounted) AppSnackBar.error(context, l.t('locationRequired'));
+      return null;
+    }
+  }
+
+  void _showLocationError(String message,
+      {required String actionLabel, required Future<void> Function() onAction}) {
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(message, style: const TextStyle(fontSize: 13)),
+      backgroundColor: AppTheme.error,
+      duration: const Duration(seconds: 6),
+      behavior: SnackBarBehavior.floating,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      margin: const EdgeInsets.all(12),
+      action: SnackBarAction(
+        label: actionLabel,
+        textColor: Colors.white,
+        onPressed: () => onAction(),
+      ),
+    ));
+  }
+
+  /// Opens the coordinates in the device's map app (or Google Maps on the web).
+  Future<void> _openMap(double lat, double lng) async {
+    final l = AppLocalizations.of(context);
+    // Prefer the native geo: intent; fall back to a Google Maps URL.
+    final geoUri = Uri.parse('geo:$lat,$lng?q=$lat,$lng');
+    final webUri =
+        Uri.parse('https://www.google.com/maps/search/?api=1&query=$lat,$lng');
+    try {
+      if (await canLaunchUrl(geoUri)) {
+        await launchUrl(geoUri, mode: LaunchMode.externalApplication);
+      } else {
+        await launchUrl(webUri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      if (mounted) AppSnackBar.error(context, l.t('viewOnMap'));
+    }
+  }
+
   Future<void> _checkin(String type) async {
     final l = AppLocalizations.of(context);
+
+    // 1-minute minimum gap between checkin/checkout (accidental double-tap guard)
+    if (!_minGapOk()) {
+      AppSnackBar.error(context, l.t('tooSoonCheckin'));
+      return;
+    }
+
+    final employeeId = context.read<AuthProvider>().employeeId;
     setState(() => _checking = true);
     try {
+      // Location is required — abort if we can't get a fix.
+      final pos = await _getLocationOrThrow(l);
+      if (pos == null) {
+        if (mounted) setState(() => _checking = false);
+        return;
+      }
+
       await _api.createCheckin(
-        employee: context.read<AuthProvider>().employeeId,
+        employee: employeeId,
         logType: type,
         time: DateTime.now().toIso8601String(),
         deviceId: 'mobile_app',
+        latitude: pos.latitude,
+        longitude: pos.longitude,
       );
       if (mounted) {
         AppSnackBar.success(
@@ -148,6 +258,14 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
   void _startNfcCheckin(String type) {
     final l = AppLocalizations.of(context);
+
+    // 1-minute minimum gap between checkin/checkout (accidental double-tap guard)
+    if (!_minGapOk()) {
+      AppSnackBar.error(context, l.t('tooSoonCheckin'));
+      return;
+    }
+
+    final employeeId = context.read<AuthProvider>().employeeId;
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -157,11 +275,19 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
           Navigator.of(ctx).pop();
           setState(() => _checking = true);
           try {
+            // Location is required — abort if we can't get a fix.
+            final pos = await _getLocationOrThrow(l);
+            if (pos == null) {
+              if (mounted) setState(() => _checking = false);
+              return;
+            }
             await _api.createCheckin(
-              employee: context.read<AuthProvider>().employeeId,
+              employee: employeeId,
               logType: type,
               time: DateTime.now().toIso8601String(),
               deviceId: tagId,
+              latitude: pos.latitude,
+              longitude: pos.longitude,
             );
             if (mounted) {
               AppSnackBar.success(
@@ -386,6 +512,11 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
               ? '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}'
               : '-';
 
+          // Location (if captured at check-in/out)
+          final lat = (c['latitude'] as num?)?.toDouble();
+          final lng = (c['longitude'] as num?)?.toDouble();
+          final hasLocation = lat != null && lng != null && (lat != 0 || lng != 0);
+
           // Calculate duration to next entry
           String? duration;
           if (i + 1 < _checkins.length) {
@@ -442,6 +573,23 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
                           Text(duration,
                               style: const TextStyle(
                                   fontSize: 11, color: AppTheme.textSecondary)),
+                        if (hasLocation) ...[
+                          const SizedBox(height: 3),
+                          InkWell(
+                            onTap: () => _openMap(lat, lng),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              const Icon(Icons.location_on_rounded,
+                                  size: 12, color: AppTheme.primary),
+                              const SizedBox(width: 3),
+                              Text(l.t('viewOnMap'),
+                                  style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppTheme.primary,
+                                      decoration: TextDecoration.underline)),
+                            ]),
+                          ),
+                        ],
                       ]),
                     ),
                     Text(timeStr,
