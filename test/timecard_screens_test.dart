@@ -472,13 +472,13 @@ Future<void> _loadFonts() async {
 
 final _shotKey = GlobalKey();
 
-Future<void> _shot(WidgetTester tester, String name) async {
+Future<void> _shot(WidgetTester tester, String name, {double ratio = 2}) async {
   final dir = Platform.environment['TIMECARD_SHOTS'];
   if (dir == null) return;
   await tester.runAsync(() async {
     final boundary =
         _shotKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
-    final image = await boundary.toImage(pixelRatio: 2);
+    final image = await boundary.toImage(pixelRatio: ratio);
     final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
     File('$dir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
   });
@@ -701,5 +701,36 @@ void main() {
     await run(t, 'p3-big-reports', size: s, home: big(const ReportsScreen()));
     await run(t, 'p3-big-tasks', size: s, home: big(const TasksScreen()));
     await run(t, 'p3-big-login', size: s, home: big(const LoginScreen()));
+  });
+
+  // ── Google Play screenshots (raw; framed by store/tools/frame_shots.py) ──
+  testWidgets('store screenshots, Arabic, Android', (t) async {
+    if (Platform.environment['STORE_SHOTS'] == null) return;
+    Future<void> shot(String n) => _shot(t, 'store-$n', ratio: 3);
+    await run(t, 'store-tmp', platform: TargetPlatform.android,
+        size: const Size(390, 780), then: (t) async {
+      await shot('1-card');
+      await t.tap(find.text('الشهر').last);
+      await _settle(t);
+      await t.tap(find.bySemanticsLabel(RegExp('^3 ')).first);
+      await _settle(t);
+      await shot('2-month');
+      await t.tap(find.text('طلباتي').last);
+      await _settle(t);
+      await shot('3-requests');
+      await t.tap(find.text('الراتب').last);
+      await _settle(t);
+      await shot('5-salary');
+    });
+    await run(t, 'store-tmp', platform: TargetPlatform.android,
+        size: const Size(390, 780), home: const LeaveFormScreen(),
+        then: (t) async {
+      await t.tap(find.text('إجازة سنوية').first);
+      await _settle(t);
+      await shot('4-leave');
+    });
+    await run(t, 'store-tmp', platform: TargetPlatform.android,
+        size: const Size(390, 780), home: const OvertimeScreen(),
+        then: (t) async => shot('6-overtime'));
   });
 }

@@ -703,10 +703,12 @@ class AppLocalizations {
   static const List<String> _leaveTypeKeys = [
     'Casual Leave', 'Sick Leave', 'Earned Leave',
     'Leave Without Pay', 'Compensatory Off', 'Privilege Leave',
+    'Annual Leave',
   ];
   static const List<String> _leaveTypeL10nKeys = [
     'casualLeave', 'sickLeave', 'earnedLeave',
     'leaveWithoutPay', 'compensatoryOff', 'privilegeLeave',
+    'tc.annualLeave',
   ];
   Map<String, String> get leaveTypeLabels {
     return {for (var i = 0; i < _leaveTypeKeys.length; i++) _leaveTypeKeys[i]: t(_leaveTypeL10nKeys[i])};

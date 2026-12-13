@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../l10n/app_localizations.dart';
 import '../providers/license_provider.dart';
@@ -187,6 +188,15 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
             child: MetaText(l.t('settingsResetAllSub')),
           ),
+          const SizedBox(height: 22),
+          SheetList(children: [
+            SheetListTile(
+              title: l.t('tc.privacyPolicy'),
+              onTap: () => launchUrl(
+                  Uri.parse('https://matchprosys.com/privacy-match-hr.html'),
+                  mode: LaunchMode.externalApplication),
+            ),
+          ]),
           const SizedBox(height: 32),
           Center(
             child: Column(children: [
