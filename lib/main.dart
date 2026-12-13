@@ -17,9 +17,6 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations(
       [DeviceOrientation.portraitUp, DeviceOrientation.portraitDown]);
-  SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
-      statusBarColor: Colors.transparent,
-      statusBarIconBrightness: Brightness.light));
   runApp(const MatchSystemsApp());
 }
 
@@ -35,11 +32,22 @@ class MatchSystemsApp extends StatelessWidget {
         ChangeNotifierProvider(create: (_) => LocaleProvider()),
         ChangeNotifierProvider(create: (_) => SettingsProvider()..init()),
       ],
-      child: Consumer<LocaleProvider>(
-        builder: (_, localeProvider, __) => MaterialApp(
+      child: Consumer2<LocaleProvider, SettingsProvider>(
+        builder: (_, localeProvider, settings, __) => MaterialApp(
           title: 'Match HR',
           theme: AppTheme.lightTheme,
+          darkTheme: AppTheme.darkTheme,
+          themeMode: settings.themeMode,
           debugShowCheckedModeBanner: false,
+          // Status bar icons follow the theme on screens without an app bar.
+          builder: (ctx, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+            value: Theme.of(ctx).brightness == Brightness.dark
+                ? SystemUiOverlayStyle.light
+                    .copyWith(statusBarColor: Colors.transparent)
+                : SystemUiOverlayStyle.dark
+                    .copyWith(statusBarColor: Colors.transparent),
+            child: child!,
+          ),
           locale: localeProvider.locale,
           supportedLocales: const [Locale('en'), Locale('ar')],
           localizationsDelegates: const [
@@ -63,24 +71,25 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen>
     with SingleTickerProviderStateMixin {
-  late AnimationController _ctrl;
-  late Animation<double> _scale, _fade;
+  late final AnimationController _ctrl = AnimationController(
+      duration: const Duration(milliseconds: 420), vsync: this);
 
   @override
   void initState() {
     super.initState();
-    _ctrl = AnimationController(
-        duration: const Duration(milliseconds: 1200), vsync: this);
-    _scale = Tween<double>(begin: 0.5, end: 1.0)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.elasticOut));
-    _fade = Tween<double>(begin: 0.0, end: 1.0)
-        .animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeIn));
-    _ctrl.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (MediaQuery.of(context).disableAnimations) {
+        _ctrl.value = 1;
+      } else {
+        _ctrl.forward();
+      }
+    });
     _check();
   }
 
   Future<void> _check() async {
-    await Future.delayed(const Duration(seconds: 2));
+    await Future.delayed(const Duration(milliseconds: 900));
     if (!mounted) return;
 
     // ── Step 1: License check ───────────────────────────────────────────────
@@ -116,7 +125,7 @@ class _SplashScreenState extends State<SplashScreen>
         pageBuilder: (_, __, ___) => screen,
         transitionsBuilder: (_, a, __, c) =>
             FadeTransition(opacity: a, child: c),
-        transitionDuration: const Duration(milliseconds: 500)));
+        transitionDuration: const Duration(milliseconds: 250)));
   }
 
   @override
@@ -127,69 +136,38 @@ class _SplashScreenState extends State<SplashScreen>
 
   @override
   Widget build(BuildContext context) {
+    final p = Paper.of(context);
     return Scaffold(
-        body: Container(
-            decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [AppTheme.primaryDark, AppTheme.primary])),
-            child: Center(
-                child: FadeTransition(
-                    opacity: _fade,
-                    child: ScaleTransition(
-                        scale: _scale,
-                        child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Container(
-                                  width: 120,
-                                  height: 120,
-                                  decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(24),
-                                      boxShadow: [
-                                        BoxShadow(
-                                            color: AppTheme.primaryDark
-                                                .withValues(alpha: 0.35),
-                                            blurRadius: 28,
-                                            offset: const Offset(0, 10))
-                                      ]),
-                                  padding: const EdgeInsets.all(12),
-                                  child: Image.asset(
-                                      'assets/images/logo.png',
-                                      fit: BoxFit.contain)),
-                              const SizedBox(height: 24),
-                              const Text('Match HR',
-                                  style: TextStyle(
-                                      fontSize: 34,
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
-                                      letterSpacing: -0.5)),
-                              const SizedBox(height: 8),
-                              Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 5),
-                                  decoration: BoxDecoration(
-                                      color: AppTheme.accent.withValues(alpha: 0.25),
-                                      borderRadius: BorderRadius.circular(20),
-                                      border: Border.all(
-                                          color: AppTheme.accent
-                                              .withValues(alpha: 0.4))),
-                                  child: Text('Employee Portal',
-                                      style: TextStyle(
-                                          fontSize: 13,
-                                          color:
-                                              Colors.white.withValues(alpha: 0.9),
-                                          fontWeight: FontWeight.w600))),
-                              const SizedBox(height: 48),
-                              SizedBox(
-                                  width: 28,
-                                  height: 28,
-                                  child: CircularProgressIndicator(
-                                      strokeWidth: 2.5,
-                                      color: Colors.white.withValues(alpha: 0.6))),
-                            ]))))));
+      body: Center(
+        child: FadeTransition(
+          opacity: CurvedAnimation(parent: _ctrl, curve: Curves.easeOut),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 96,
+              height: 96,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(Paper.sheetRadius),
+                border: Border.all(color: p.edge),
+              ),
+              child: Image.asset('assets/images/logo.png',
+                  fit: BoxFit.contain, excludeFromSemantics: true),
+            ),
+            const SizedBox(height: 18),
+            Text('Match HR',
+                style: TextStyle(
+                    fontSize: 26, fontWeight: FontWeight.w700, color: p.ink)),
+            const SizedBox(height: 28),
+            SizedBox(
+                width: 22,
+                height: 22,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2.5, color: p.print)),
+          ]),
+        ),
+      ),
+    );
   }
 }
 

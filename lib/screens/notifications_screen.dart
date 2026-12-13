@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../l10n/app_localizations.dart';
 import '../services/erpnext_api_service.dart';
 import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/paper.dart';
 
+/// Notifications as ruled lines on one sheet. Unread lines carry a small ink
+/// mark and bold text; tapping a line marks it read.
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
   @override
@@ -22,7 +26,6 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     try {
       _notifs = await _api.getNotifications(limit: 50);
     } catch (e) {
@@ -34,15 +37,21 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<void> _markAllRead() async {
     try {
       await _api.markAllNotificationsAsRead();
-      _load();
+      if (!mounted) return;
+      setState(() {
+        _notifs = [
+          for (final n in _notifs) {...(n as Map<String, dynamic>), 'read': 1}
+        ];
+      });
     } catch (e) {
-      debugPrint('Mark all read: $e');
+      if (mounted) AppSnackBar.error(context, e);
     }
   }
 
   Future<void> _markRead(String name, int index) async {
     try {
       await _api.markNotificationAsRead(name);
+      if (!mounted) return;
       setState(() {
         _notifs[index] = {..._notifs[index] as Map<String, dynamic>, 'read': 1};
       });
@@ -54,85 +63,78 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final hasUnread = _notifs.any((n) => n['read'] != 1);
+    final p = Paper.of(context);
+    final unread = _notifs.where((n) => n['read'] != 1).length;
+
     return Scaffold(
       appBar: AppBar(
         title: Text(l.t('notifications')),
         actions: [
-          if (hasUnread)
-            TextButton.icon(
-              onPressed: _markAllRead,
-              icon: const Icon(Icons.done_all, color: Colors.white, size: 18),
-              label: Text(l.t('markAllRead'),
-                  style: const TextStyle(color: Colors.white, fontSize: 12)),
-            ),
+          if (unread > 0)
+            TextButton(onPressed: _markAllRead, child: Text(l.t('markAllRead'))),
         ],
       ),
       body: RefreshIndicator(
         onRefresh: _load,
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : _notifs.isEmpty
-                ? EmptyState(
-                    icon: Icons.notifications_none,
-                    title: l.t('noNotifications'),
-                    subtitle: l.t('allCaughtUp'))
-                : ListView.separated(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _notifs.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
-                    itemBuilder: (_, i) {
-                      final n = _notifs[i];
-                      final read = n['read'] == 1;
-                      return Container(
-                        color: read
-                            ? Colors.transparent
-                            : AppTheme.primary.withValues(alpha: 0.03),
-                        child: ListTile(
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 6),
-                          leading: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                                color: read
-                                    ? AppTheme.surface
-                                    : AppTheme.info.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(12)),
-                            child: Icon(
-                                read
-                                    ? Icons.notifications_outlined
-                                    : Icons.notifications_active,
-                                color: read ? AppTheme.textLight : AppTheme.info,
-                                size: 20),
-                          ),
-                          title: Text(stripHtml(n['subject']).isNotEmpty ? stripHtml(n['subject']) : l.t('notification'),
-                              style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: read
-                                      ? FontWeight.w400
-                                      : FontWeight.w600),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis),
-                          subtitle: Padding(
-                            padding: const EdgeInsets.only(top: 4),
-                            child: Text(l.timeAgo(n['creation']),
-                                style: const TextStyle(
-                                    fontSize: 12, color: AppTheme.textLight)),
-                          ),
-                          trailing: !read
-                              ? Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: const BoxDecoration(
-                                      color: AppTheme.info,
-                                      shape: BoxShape.circle))
-                              : null,
-                          onTap: !read
-                              ? () => _markRead(n['name'] ?? '', i)
-                              : null,
-                        ),
-                      );
-                    }),
+        color: p.print,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+          children: [
+            if (_loading)
+              const PaperLoading()
+            else if (_notifs.isEmpty)
+              PaperSheet(
+                  child: PaperEmpty(
+                      title: l.t('noNotifications'), hint: l.t('allCaughtUp')))
+            else
+              PaperSheet(
+                child: Column(children: [
+                  for (var i = 0; i < _notifs.length; i++)
+                    _row(context, l, p, i, last: i == _notifs.length - 1),
+                ]),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _row(BuildContext context, AppLocalizations l, PaperColors p, int i,
+      {required bool last}) {
+    final n = _notifs[i];
+    final read = n['read'] == 1;
+    final subject = stripHtml(n['subject']);
+    return Semantics(
+      button: !read,
+      label: read ? null : l.t('tc.unread'),
+      child: RuledRow(
+        last: last,
+        onTap: read ? null : () => _markRead(n['name'] ?? '', i),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          SizedBox(
+            width: 16,
+            child: read
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Container(width: 7, height: 7, color: p.print),
+                  ),
+          ),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(subject.isNotEmpty ? subject : l.t('notification'),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      fontSize: 15,
+                      height: 1.4,
+                      fontWeight: read ? FontWeight.w400 : FontWeight.w600,
+                      color: read ? p.muted : p.ink)),
+              const SizedBox(height: 2),
+              MetaText(l.timeAgo(n['creation'])),
+            ]),
+          ),
+        ]),
       ),
     );
   }

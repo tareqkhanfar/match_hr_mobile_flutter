@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../services/erpnext_api_service.dart';
+import '../utils/format.dart';
 import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/paper.dart';
 
+/// My tasks: filter tabs, one ruled sheet, a status stamp per task. Tapping a
+/// task opens its slip in a bottom sheet where the status can be ticked.
 class TasksScreen extends StatefulWidget {
   const TasksScreen({super.key});
   @override
@@ -16,7 +21,6 @@ class _TasksScreenState extends State<TasksScreen> {
   final _api = ErpNextApiService();
   bool _loading = true;
   List<dynamic> _tasks = [];
-  // Filter uses English keys (matching ERPNext values)
   String _filter = 'All';
 
   static const List<String> _statusKeys = [
@@ -26,11 +30,10 @@ class _TasksScreenState extends State<TasksScreen> {
   @override
   void initState() {
     super.initState();
-    _load();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
     try {
       _tasks = await _api
           .getMyTasks(context.read<AuthProvider>().employeeId, limit: 50);
@@ -40,27 +43,43 @@ class _TasksScreenState extends State<TasksScreen> {
     if (mounted) setState(() => _loading = false);
   }
 
-  List<dynamic> get _filtered =>
-      _filter == 'All' ? _tasks : _tasks.where((t) => t['status'] == _filter).toList();
+  List<dynamic> get _filtered => _filter == 'All'
+      ? _tasks
+      : _tasks.where((t) => t['status'] == _filter).toList();
 
-  Color _prioColor(String? p) {
+  String? _priority(AppLocalizations l, String? p) {
     switch (p?.toLowerCase()) {
-      case 'urgent': return AppTheme.error;
-      case 'high': return AppTheme.accentOrange;
-      case 'medium': return AppTheme.warning;
-      case 'low': return AppTheme.success;
-      default: return AppTheme.textLight;
+      case 'urgent':
+        return l.t('tc.prioUrgent');
+      case 'high':
+        return l.t('tc.prioHigh');
+      case 'low':
+        return l.t('tc.prioLow');
+      case 'medium':
+        return l.t('tc.prioMedium');
+    }
+    return p;
+  }
+
+  Color _prioInk(PaperColors p, String? prio) {
+    switch (prio?.toLowerCase()) {
+      case 'urgent':
+        return p.reject;
+      case 'high':
+        return p.pending;
+      default:
+        return p.muted;
     }
   }
 
   Future<void> _updateStatus(String name, String status) async {
     final l = AppLocalizations.of(context);
     try {
-      await _api.updateDoc('Task', name, {'status': status});
-      if (mounted) {
-        AppSnackBar.success(context, '${l.t('updateStatus')}: ${l.localizeStatus(status)}');
-        _load();
-      }
+      await _api.updateTaskStatus(name, status);
+      if (!mounted) return;
+      AppSnackBar.success(
+          context, l.tf('tc.taskMoved', {'s': l.localizeStatus(status)}));
+      _load();
     } catch (e) {
       if (mounted) AppSnackBar.error(context, e);
     }
@@ -68,226 +87,144 @@ class _TasksScreenState extends State<TasksScreen> {
 
   void _showDetail(Map<String, dynamic> t) {
     final l = AppLocalizations.of(context);
-    final statusLabels = l.taskStatusLabels;
+    final p = Paper.of(context);
+    final labels = l.taskStatusLabels;
+    final desc = stripHtml(t['description']);
+    final due = Fmt.parse(t['exp_end_date']);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      useSafeArea: true,
       builder: (ctx) => DraggableScrollableSheet(
-        initialChildSize: 0.6,
-        maxChildSize: 0.9,
+        initialChildSize: 0.65,
+        maxChildSize: 0.92,
         minChildSize: 0.4,
         expand: false,
-        builder: (ctx, sc) => SingleChildScrollView(
+        builder: (ctx, sc) => ListView(
           controller: sc,
-          padding: const EdgeInsets.all(24),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(
-                child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                        color: AppTheme.dividerColor,
-                        borderRadius: BorderRadius.circular(2)))),
-            const SizedBox(height: 20),
-            Row(children: [
-              Expanded(
-                  child: Text(t['subject'] ?? 'Task',
-                      style: const TextStyle(
-                          fontSize: 20, fontWeight: FontWeight.w700))),
-              StatusBadge(
-                  status: t['status'] ?? 'Open',
-                  localizedLabel: l.localizeStatus(t['status'])),
+          padding: EdgeInsets.fromLTRB(
+              20, 0, 20, MediaQuery.paddingOf(ctx).bottom + 20),
+          children: [
+            SheetHeader(t['subject'] ?? l.t('tc.task'),
+                size: 19,
+                trailing: StatusBadge(
+                    status: t['status'] ?? 'Open',
+                    localizedLabel: l.localizeStatus(t['status']))),
+            const SizedBox(height: 14),
+            Wrap(spacing: 28, runSpacing: 12, children: [
+              if ((t['project'] ?? '').toString().isNotEmpty)
+                FactBlock(l.t('project'), t['project'].toString()),
+              if (t['priority'] != null)
+                FactBlock(l.t('priority'), _priority(l, t['priority']) ?? ''),
+              if (due != null)
+                FactBlock(l.t('dueDate'), l.dayMonth(due, year: true)),
             ]),
-            const SizedBox(height: 16),
-            if (t['project'] != null)
-              _drow(Icons.folder_outlined, l.t('project'), t['project']),
-            _drow(Icons.flag_outlined, l.t('priority'), t['priority'] ?? 'Medium'),
-            if (t['exp_end_date'] != null)
-              _drow(Icons.event, l.t('dueDate'),
-                  DateHelper.formatDate(t['exp_end_date'])),
-            if (t['description'] != null &&
-                t['description'].toString().isNotEmpty) ...[
+            if (desc.isNotEmpty) ...[
               const SizedBox(height: 16),
-              Text(l.t('description'),
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 8),
-              Text(
-                  t['description']
-                      .toString()
-                      .replaceAll(RegExp(r'<[^>]*>'), ''),
-                  style: const TextStyle(
-                      fontSize: 13, color: AppTheme.textSecondary)),
+              PrintLabel(l.t('description')),
+              const SizedBox(height: 4),
+              Text(desc,
+                  style: TextStyle(fontSize: 15, height: 1.5, color: p.ink)),
             ],
-            const SizedBox(height: 24),
-            Text(l.t('updateStatus'),
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _statusKeys
-                  .map((s) => ChoiceChip(
-                        label: Text(statusLabels[s] ?? s),
-                        selected: t['status'] == s,
-                        selectedColor:
-                            AppTheme.primary.withValues(alpha: 0.15),
-                        onSelected: (_) {
-                          Navigator.pop(ctx);
-                          _updateStatus(t['name'], s);
-                        },
-                      ))
-                  .toList(),
-            ),
-            const SizedBox(height: 32),
-          ]),
+            const SizedBox(height: 20),
+            PrintLabel(l.t('updateStatus')),
+            const SizedBox(height: 4),
+            for (var i = 0; i < _statusKeys.length; i++)
+              TickRow(
+                label: labels[_statusKeys[i]] ?? _statusKeys[i],
+                checked: t['status'] == _statusKeys[i],
+                last: i == _statusKeys.length - 1,
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (t['status'] != _statusKeys[i]) {
+                    _updateStatus(t['name'], _statusKeys[i]);
+                  }
+                },
+              ),
+          ],
         ),
       ),
     );
   }
 
-  Widget _drow(IconData ic, String label, String v) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(children: [
-          Icon(ic, size: 18, color: AppTheme.textSecondary),
-          const SizedBox(width: 10),
-          Text('$label: ',
-              style: const TextStyle(
-                  fontSize: 13, color: AppTheme.textSecondary)),
-          Text(v,
-              style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600)),
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final statusLabels = l.taskStatusLabels;
-    final allFilters = ['All', ..._statusKeys];
+    final p = Paper.of(context);
+    final labels = l.taskStatusLabels;
+    final shown = _filtered;
 
     return Scaffold(
-      appBar: AppBar(
-          title: Text(l.t('myTasks')), automaticallyImplyLeading: false),
-      body: Column(children: [
-        Container(
-          height: 50,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: allFilters.map((s) {
-              final act = _filter == s;
-              final label = s == 'All' ? l.t('all') : (statusLabels[s] ?? s);
-              return Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: ChoiceChip(
-                  label: Text(label),
-                  selected: act,
-                  selectedColor: AppTheme.primary.withValues(alpha: 0.15),
-                  labelStyle: TextStyle(
-                      color: act ? AppTheme.primary : AppTheme.textSecondary,
-                      fontWeight: act ? FontWeight.w700 : FontWeight.w400,
-                      fontSize: 12),
-                  onSelected: (_) => setState(() => _filter = s),
-                ),
-              );
-            }).toList(),
-          ),
+      appBar: AppBar(title: Text(l.t('myTasks'))),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        color: p.print,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+          children: [
+            FilterTabs<String>(
+              tabs: [
+                ('All', l.t('tc.fAll')),
+                for (final s in _statusKeys) (s, labels[s] ?? s),
+              ],
+              selected: _filter,
+              onSelect: (s) => setState(() => _filter = s),
+            ),
+            const SizedBox(height: 12),
+            if (_loading)
+              const PaperLoading()
+            else if (shown.isEmpty)
+              PaperSheet(
+                  child: PaperEmpty(
+                      title: l.t('noTasks'), hint: l.t('tasksAssignedHere')))
+            else
+              PaperSheet(
+                child: Column(children: [
+                  for (var i = 0; i < shown.length; i++)
+                    _row(l, p, Map<String, dynamic>.from(shown[i]),
+                        last: i == shown.length - 1),
+                ]),
+              ),
+          ],
         ),
+      ),
+    );
+  }
+
+  Widget _row(AppLocalizations l, PaperColors p, Map<String, dynamic> t,
+      {required bool last}) {
+    final due = Fmt.parse(t['exp_end_date']);
+    final prio = t['priority'] as String?;
+    final loudPrio = ['urgent', 'high'].contains(prio?.toLowerCase());
+    final meta = <Widget>[
+      if ((t['project'] ?? '').toString().isNotEmpty) MetaText(t['project']),
+      if (due != null)
+        MetaText(l.tf('tc.dueOn', {'d': l.dayMonth(due)}),
+            color: t['status'] == 'Overdue' ? p.reject : null),
+      if (loudPrio) MetaText(_priority(l, prio) ?? '', color: _prioInk(p, prio)),
+    ];
+    return RuledRow(
+      last: last,
+      onTap: () => _showDetail(t),
+      child: Row(children: [
         Expanded(
-          child: RefreshIndicator(
-            onRefresh: _load,
-            child: _loading
-                ? const Center(child: CircularProgressIndicator())
-                : _filtered.isEmpty
-                    ? EmptyState(
-                        icon: Icons.task_alt,
-                        title: l.t('noTasks'),
-                        subtitle: l.t('tasksAssignedHere'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 100),
-                        itemCount: _filtered.length,
-                        itemBuilder: (_, i) {
-                          final t = _filtered[i];
-                          final pc = _prioColor(t['priority']);
-                          return InkWell(
-                            onTap: () => _showDetail(t),
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(16),
-                                  border: Border.all(
-                                      color: AppTheme.dividerColor)),
-                              child: Row(children: [
-                                Container(
-                                    width: 4,
-                                    height: 44,
-                                    decoration: BoxDecoration(
-                                        color: pc,
-                                        borderRadius:
-                                            BorderRadius.circular(2))),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(t['subject'] ?? 'Task',
-                                            style: const TextStyle(
-                                                fontSize: 14,
-                                                fontWeight: FontWeight.w600),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis),
-                                        const SizedBox(height: 4),
-                                        Row(children: [
-                                          if (t['project'] != null) ...[
-                                            const Icon(Icons.folder_outlined,
-                                                size: 12,
-                                                color: AppTheme.textSecondary),
-                                            const SizedBox(width: 4),
-                                            Flexible(
-                                                child: Text(t['project'],
-                                                    style: const TextStyle(
-                                                        fontSize: 11,
-                                                        color: AppTheme
-                                                            .textSecondary),
-                                                    overflow:
-                                                        TextOverflow.ellipsis)),
-                                            const SizedBox(width: 10),
-                                          ],
-                                          if (t['exp_end_date'] != null) ...[
-                                            const Icon(Icons.schedule,
-                                                size: 12,
-                                                color: AppTheme.textSecondary),
-                                            const SizedBox(width: 4),
-                                            Text(
-                                                DateHelper.formatDate(
-                                                    t['exp_end_date']),
-                                                style: const TextStyle(
-                                                    fontSize: 11,
-                                                    color: AppTheme
-                                                        .textSecondary)),
-                                          ],
-                                        ]),
-                                      ]),
-                                ),
-                                StatusBadge(
-                                    status: t['status'] ?? 'Open',
-                                    localizedLabel: l.localizeStatus(t['status']),
-                                    fontSize: 10),
-                              ]),
-                            ),
-                          );
-                        }),
-          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(t['subject'] ?? l.t('tc.task'),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 16, fontWeight: FontWeight.w600, color: p.ink)),
+            if (meta.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Wrap(spacing: 14, runSpacing: 2, children: meta),
+            ],
+          ]),
         ),
+        const SizedBox(width: 10),
+        StatusBadge(
+            status: t['status'] ?? 'Open',
+            localizedLabel: l.localizeStatus(t['status']),
+            fontSize: 11),
       ]),
     );
   }

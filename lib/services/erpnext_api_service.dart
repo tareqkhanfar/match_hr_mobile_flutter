@@ -914,6 +914,13 @@ class ErpNextApiService {
     return result['message'] ?? result;
   }
 
+  /// Auth headers for loading private files (e.g. the employee photo).
+  Map<String, String> get fileHeaders {
+    final h = _getHeaders();
+    h.remove('Content-Type');
+    return h;
+  }
+
   String getFileUrl(String fileUrl) {
     if (fileUrl.startsWith('http')) return fileUrl;
     return '$_baseUrl$fileUrl';

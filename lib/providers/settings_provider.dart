@@ -54,13 +54,20 @@ class SettingsProvider with ChangeNotifier {
   bool _showWorkingHours = true;
   bool _showLateEarlyBadges = true;
   bool _confirmCheckin   = false;  // ask "are you sure?" before checkin
-  String _defaultTab     = 'home'; // home | attendance | leaves | reports
+  String _defaultTab     = 'home'; // home | attendance | leaves | profile
+  String _themeMode      = 'system'; // system | light | dark
 
   bool get compactMode          => _compactMode;
   bool get showWorkingHours     => _showWorkingHours;
   bool get showLateEarlyBadges  => _showLateEarlyBadges;
   bool get confirmCheckin       => _confirmCheckin;
   String get defaultTab         => _defaultTab;
+  String get themeModeKey       => _themeMode;
+  ThemeMode get themeMode => switch (_themeMode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      };
 
   bool isVisible(String section) => _sections[section] ?? true;
 
@@ -78,6 +85,7 @@ class SettingsProvider with ChangeNotifier {
     _showLateEarlyBadges = _prefs?.getBool('show_late_early_badges') ?? true;
     _confirmCheckin      = _prefs?.getBool('confirm_checkin')        ?? false;
     _defaultTab          = _prefs?.getString('default_tab')          ?? 'home';
+    _themeMode           = _prefs?.getString('theme_mode')           ?? 'system';
     notifyListeners();
   }
 
@@ -117,8 +125,26 @@ class SettingsProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setThemeMode(String v) async {
+    _themeMode = v;
+    await _prefs?.setString('theme_mode', v);
+    notifyListeners();
+  }
+
+  /// Resets this provider's own preferences only (the language and the
+  /// sign-in are kept).
   Future<void> resetAll() async {
-    await _prefs?.clear();
+    for (final key in [
+      ..._sections.keys,
+      'compact_mode',
+      'show_working_hours',
+      'show_late_early_badges',
+      'confirm_checkin',
+      'default_tab',
+      'theme_mode',
+    ]) {
+      await _prefs?.remove(key);
+    }
     _load();
   }
 }

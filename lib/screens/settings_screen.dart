@@ -1,399 +1,220 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+
 import '../l10n/app_localizations.dart';
 import '../providers/license_provider.dart';
 import '../providers/locale_provider.dart';
 import '../providers/settings_provider.dart';
+import '../utils/format.dart';
 import '../utils/theme.dart';
 import '../widgets/common_widgets.dart';
+import '../widgets/paper.dart';
 import 'license_screen.dart';
 
+/// Settings as grouped ruled sheets: appearance, stamping, sections, the
+/// opening tab, the licence and a reset.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final p = Paper.of(context);
     final settings = context.watch<SettingsProvider>();
     final locale = context.watch<LocaleProvider>();
+    final license = context.watch<LicenseProvider>();
+
+    Widget section(String key, String title, {String? sub, bool last = false}) =>
+        _SwitchRow(
+          title: title,
+          subtitle: sub,
+          value: settings.isVisible(key),
+          onChanged: (v) => settings.setSection(key, v),
+          last: last,
+        );
+
+    final themes = [
+      ('system', l.t('tc.themeSystem')),
+      ('light', l.t('tc.themeLight')),
+      ('dark', l.t('tc.themeDark')),
+    ];
+    final tabs = [
+      ('home', l.t('tc.tabCard')),
+      ('attendance', l.t('tc.tabMonth')),
+      ('leaves', l.t('tc.tabRequests')),
+      ('profile', l.t('tc.tabAccount')),
+    ];
 
     return Scaffold(
-      backgroundColor: AppTheme.surface,
-      appBar: AppBar(
-        title: Text(l.t('settings')),
-        backgroundColor: AppTheme.primary,
-      ),
+      appBar: AppBar(title: Text(l.t('settings'))),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+            16, 6, 16, MediaQuery.paddingOf(context).bottom + 24),
         children: [
-
-          // ── App Appearance ─────────────────────────────────────────────────
-          _SectionHeader(title: l.t('settingsAppearance'), icon: Icons.palette_rounded),
-          _SettingsCard(children: [
-            _SwitchTile(
-              icon: Icons.language_rounded,
-              iconColor: AppTheme.primary,
-              title: l.t('language'),
-              subtitle: locale.isArabic ? 'العربية' : 'English',
-              value: locale.isArabic,
-              onChanged: (_) => locale.toggle(),
-            ),
-            _Divider(),
-            _SwitchTile(
-              icon: Icons.view_compact_rounded,
-              iconColor: AppTheme.primaryDark,
-              title: l.t('settingsCompact'),
-              subtitle: l.t('settingsCompactSub'),
-              value: settings.compactMode,
-              onChanged: (v) => settings.setCompactMode(v),
+          // Appearance
+          GroupCaption(l.t('settingsAppearance')),
+          SheetList(children: [
+            SheetListTile(
+              title: l.t('tc.language'),
+              value: l.t('tc.languageValue'),
+              onTap: locale.toggle,
             ),
           ]),
-          const SizedBox(height: 20),
-
-          // ── Sections — controls shortcuts + nav tabs + whole screen ──────────
-          _SectionHeader(title: l.t('settingsSections'), icon: Icons.grid_view_rounded),
-          _SettingsCard(children: [
-            _SectionNote(l.t('settingsSectionsNote')),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.fingerprint_rounded,
-              iconColor: AppTheme.success,
-              title: l.t('attendance'),
-              subtitle: l.t('settingsSectionBoth'),
-              sectionKey: AppSection.attendance,
-              settings: settings,
+          const SizedBox(height: 10),
+          _Sheet(children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 2),
+              child: PrintLabel(l.t('tc.theme')),
             ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.beach_access_rounded,
-              iconColor: AppTheme.primary,
-              title: l.t('leaves'),
-              subtitle: l.t('settingsSectionBoth'),
-              sectionKey: AppSection.leaves,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.bar_chart_rounded,
-              iconColor: AppTheme.primaryDark,
-              title: l.t('reports'),
-              subtitle: l.t('settingsSectionBoth'),
-              sectionKey: AppSection.reports,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.receipt_long_rounded,
-              iconColor: AppTheme.accentOrange,
-              title: l.t('expenses'),
-              sectionKey: AppSection.expenses,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.account_balance_wallet_rounded,
-              iconColor: AppTheme.accent,
-              title: l.t('salary'),
-              sectionKey: AppSection.salary,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.task_alt_rounded,
-              iconColor: AppTheme.primaryDark,
-              title: l.t('tasks'),
-              sectionKey: AppSection.tasks,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.schedule_rounded,
-              iconColor: AppTheme.info,
-              title: l.t('shifts'),
-              sectionKey: AppSection.shifts,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.savings_rounded,
-              iconColor: AppTheme.accentDark,
-              title: l.t('advances'),
-              sectionKey: AppSection.advances,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.more_time_rounded,
-              iconColor: AppTheme.otPrimary,
-              title: l.t('overtime'),
-              sectionKey: AppSection.overtime,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.people_rounded,
-              iconColor: const Color(0xFF7C4DFF),
-              title: l.t('employeeDirectory'),
-              sectionKey: AppSection.employeeDir,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.notifications_rounded,
-              iconColor: AppTheme.warning,
-              title: l.t('notifications'),
-              sectionKey: AppSection.notifications,
-              settings: settings,
-            ),
+            for (var i = 0; i < themes.length; i++)
+              TickRow(
+                label: themes[i].$2,
+                checked: settings.themeModeKey == themes[i].$1,
+                last: i == themes.length - 1,
+                onTap: () => settings.setThemeMode(themes[i].$1),
+              ),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
-          // ── Dashboard Widgets ──────────────────────────────────────────────
-          _SectionHeader(title: l.t('settingsDashboard'), icon: Icons.dashboard_rounded),
-          _SettingsCard(children: [
-            _VisibilityTile(
-              icon: Icons.analytics_rounded,
-              iconColor: AppTheme.primary,
-              title: l.t('settingsDashStats'),
-              sectionKey: AppSection.dashStats,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.pie_chart_rounded,
-              iconColor: AppTheme.accent,
-              title: l.t('settingsDashChart'),
-              sectionKey: AppSection.dashChart,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.grid_view_rounded,
-              iconColor: AppTheme.accentOrange,
-              title: l.t('quickActions'),
-              sectionKey: AppSection.dashQuickActs,
-              settings: settings,
-            ),
-            _Divider(),
-            _VisibilityTile(
-              icon: Icons.notifications_rounded,
-              iconColor: AppTheme.warning,
-              title: l.t('notifications'),
-              sectionKey: AppSection.dashNotifs,
-              settings: settings,
-            ),
-          ]),
-          const SizedBox(height: 20),
-
-          // ── Attendance Settings ────────────────────────────────────────────
-          _SectionHeader(title: l.t('settingsAttendance'), icon: Icons.fingerprint_rounded),
-          _SettingsCard(children: [
-            _SwitchTile(
-              icon: Icons.timer_rounded,
-              iconColor: AppTheme.primary,
-              title: l.t('settingsShowHours'),
-              subtitle: l.t('settingsShowHoursSub'),
-              value: settings.showWorkingHours,
-              onChanged: (v) => settings.setShowWorkingHours(v),
-            ),
-            _Divider(),
-            _SwitchTile(
-              icon: Icons.schedule_rounded,
-              iconColor: AppTheme.warning,
-              title: l.t('settingsShowBadges'),
-              subtitle: l.t('settingsShowBadgesSub'),
-              value: settings.showLateEarlyBadges,
-              onChanged: (v) => settings.setShowLateEarlyBadges(v),
-            ),
-            _Divider(),
-            _SwitchTile(
-              icon: Icons.check_circle_outline_rounded,
-              iconColor: AppTheme.success,
+          // Stamping
+          GroupCaption(l.t('settingsAttendance')),
+          _Sheet(children: [
+            _SwitchRow(
               title: l.t('settingsConfirmCheckin'),
               subtitle: l.t('settingsConfirmCheckinSub'),
               value: settings.confirmCheckin,
-              onChanged: (v) => settings.setConfirmCheckin(v),
+              onChanged: settings.setConfirmCheckin,
+              last: true,
             ),
           ]),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
-          // ── Default Landing Tab ────────────────────────────────────────────
-          _SectionHeader(title: l.t('settingsDefaultTab'), icon: Icons.home_rounded),
-          _SettingsCard(children: [
-            _RadioTile(
-              title: l.t('home'),
-              value: 'home',
-              groupValue: settings.defaultTab,
-              onChanged: (v) => settings.setDefaultTab(v!),
-              icon: Icons.dashboard_rounded,
-              iconColor: AppTheme.primary,
-            ),
-            _Divider(),
-            _RadioTile(
-              title: l.t('attendance'),
-              value: 'attendance',
-              groupValue: settings.defaultTab,
-              onChanged: (v) => settings.setDefaultTab(v!),
-              icon: Icons.fingerprint_rounded,
-              iconColor: AppTheme.success,
-            ),
-            _Divider(),
-            _RadioTile(
-              title: l.t('leaves'),
-              value: 'leaves',
-              groupValue: settings.defaultTab,
-              onChanged: (v) => settings.setDefaultTab(v!),
-              icon: Icons.event_note_rounded,
-              iconColor: AppTheme.info,
-            ),
-            _Divider(),
-            _RadioTile(
-              title: l.t('profile'),
-              value: 'profile',
-              groupValue: settings.defaultTab,
-              onChanged: (v) => settings.setDefaultTab(v!),
-              icon: Icons.person_rounded,
-              iconColor: AppTheme.accentDark,
-            ),
-          ]),
-          const SizedBox(height: 20),
-
-          // ── Reset ──────────────────────────────────────────────────────────
-          _SectionHeader(title: l.t('settingsReset'), icon: Icons.restore_rounded),
-          _SettingsCard(children: [
-            ListTile(
-              contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                    color: AppTheme.error.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(10)),
-                child: const Icon(Icons.restore_rounded, color: AppTheme.error, size: 20),
+          // Opening tab
+          GroupCaption(l.t('settingsDefaultTab')),
+          _Sheet(children: [
+            for (var i = 0; i < tabs.length; i++)
+              TickRow(
+                label: tabs[i].$2,
+                checked: settings.defaultTab == tabs[i].$1,
+                last: i == tabs.length - 1,
+                onTap: () => settings.setDefaultTab(tabs[i].$1),
               ),
-              title: Text(l.t('settingsResetAll'),
-                  style: const TextStyle(
-                      fontSize: 14, fontWeight: FontWeight.w600, color: AppTheme.error)),
-              subtitle: Text(l.t('settingsResetAllSub'),
-                  style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-              trailing: const Icon(Icons.chevron_right_rounded,
-                  color: AppTheme.textLight, size: 20),
+          ]),
+          const SizedBox(height: 22),
+
+          // Sections
+          GroupCaption(l.t('settingsSections')),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+            child: MetaText(l.t('tc.sectionsNote')),
+          ),
+          _Sheet(children: [
+            section(AppSection.attendance, l.t('tc.tabMonth')),
+            section(AppSection.leaves, l.t('leaves')),
+            section(AppSection.expenses, l.t('expenses')),
+            section(AppSection.advances, l.t('advances')),
+            section(AppSection.overtime, l.t('overtime')),
+            section(AppSection.salary, l.t('salary')),
+            section(AppSection.tasks, l.t('tasks')),
+            section(AppSection.shifts, l.t('shifts')),
+            section(AppSection.employeeDir, l.t('employeeDirectory')),
+            section(AppSection.reports, l.t('reports')),
+            section(AppSection.notifications, l.t('notifications'), last: true),
+          ]),
+          const SizedBox(height: 22),
+
+          // Licence
+          GroupCaption(l.t('licenseInfo')),
+          _Sheet(children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(children: [
+                      Expanded(
+                        child: Text(
+                            license.customerName.isNotEmpty
+                                ? license.customerName
+                                : l.t('licenseActive'),
+                            style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                                color: p.ink)),
+                      ),
+                      InkStamp(l.t('tc.sActive'),
+                          color: p.approve, tilt: -3, fontSize: 11),
+                    ]),
+                    if (license.licenseCode.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      StampText(license.licenseCode, size: 14, color: p.stamp),
+                    ],
+                    if (license.validTo.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      MetaText(l.tf('tc.validUntil', {
+                        'd': Fmt.parse(license.validTo) == null
+                            ? license.validTo
+                            : l.dayMonth(Fmt.parse(license.validTo)!, year: true)
+                      })),
+                    ],
+                    if (license.boundSiteUrl.isNotEmpty)
+                      Directionality(
+                        textDirection: TextDirection.ltr,
+                        child: MetaText(license.boundSiteUrl),
+                      ),
+                  ]),
+            ),
+          ]),
+          const SizedBox(height: 10),
+          SheetList(children: [
+            SheetListTile(
+              title: l.t('licenseDeactivate'),
+              titleColor: p.reject,
+              onTap: () => _confirmDeactivate(context, l, license),
+            ),
+          ]),
+          const SizedBox(height: 22),
+
+          // Reset
+          SheetList(children: [
+            SheetListTile(
+              title: l.t('settingsResetAll'),
+              titleColor: p.reject,
               onTap: () => _confirmReset(context, l, settings),
             ),
           ]),
-
-          const SizedBox(height: 20),
-
-          // ── License Info ──────────────────────────────────────────────────
-          _SectionHeader(title: l.t('licenseInfo'), icon: Icons.verified_rounded),
-          _buildLicenseCard(context, l),
-
-          const SizedBox(height: 40),
-
-          // ── App Info ───────────────────────────────────────────────────────
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 6, 4, 0),
+            child: MetaText(l.t('settingsResetAllSub')),
+          ),
+          const SizedBox(height: 32),
           Center(
             child: Column(children: [
-              const Text('Match HR',
+              Text('Match HR 1.0.0',
                   style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700, color: AppTheme.textSecondary)),
+                      fontSize: 13, fontWeight: FontWeight.w700, color: p.muted)),
               const SizedBox(height: 2),
-              Text(l.t('poweredBy'),
-                  style: const TextStyle(fontSize: 11, color: AppTheme.textLight)),
-              const SizedBox(height: 4),
-              const Text('v1.0.0',
-                  style: TextStyle(fontSize: 11, color: AppTheme.textLight)),
+              MetaText(l.t('poweredBy')),
             ]),
           ),
-          const SizedBox(height: 80),
         ],
       ),
     );
   }
 
-  Widget _buildLicenseCard(BuildContext context, AppLocalizations l) {
-    final license = context.watch<LicenseProvider>();
-    final code = license.licenseCode;
-    final customer = license.customerName;
-    final validTo = license.validTo;
-    final siteUrl = license.boundSiteUrl;
-
-    return _SettingsCard(children: [
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-              color: AppTheme.success.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10)),
-          child: const Icon(Icons.check_circle_rounded,
-              color: AppTheme.success, size: 20),
-        ),
-        title: Text(
-          customer.isNotEmpty ? customer : l.t('licenseActive'),
-          style: const TextStyle(
-              fontSize: 14, fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (code.isNotEmpty)
-              Text(code,
-                  style: const TextStyle(
-                      fontSize: 11, fontFamily: 'monospace',
-                      color: AppTheme.textSecondary)),
-            if (validTo.isNotEmpty)
-              Text('${l.t('licenseValidTo')}: $validTo',
-                  style: const TextStyle(
-                      fontSize: 11, color: AppTheme.textSecondary)),
-            if (siteUrl.isNotEmpty)
-              Text(siteUrl,
-                  style: const TextStyle(
-                      fontSize: 11, color: AppTheme.textLight)),
-          ],
-        ),
-      ),
-      _Divider(),
-      ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-              color: AppTheme.error.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(10)),
-          child: const Icon(Icons.link_off_rounded,
-              color: AppTheme.error, size: 20),
-        ),
-        title: Text(l.t('licenseDeactivate'),
-            style: const TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w600,
-                color: AppTheme.error)),
-        subtitle: Text(l.t('licenseDeactivateSub'),
-            style: const TextStyle(
-                fontSize: 12, color: AppTheme.textSecondary)),
-        trailing: const Icon(Icons.chevron_right_rounded,
-            color: AppTheme.textLight, size: 20),
-        onTap: () => _confirmDeactivate(context, l, license),
-      ),
-    ]);
-  }
-
   void _confirmDeactivate(
       BuildContext context, AppLocalizations l, LicenseProvider license) {
+    final p = Paper.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(l.t('licenseDeactivate'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: Text(l.t('licenseDeactivateConfirm'),
-            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary)),
+        title: Text(l.t('licenseDeactivate')),
+        content: Text(l.t('licenseDeactivateConfirm')),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.t('cancel'),
-                style: const TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: p.reject),
             onPressed: () async {
               Navigator.pop(ctx);
               await license.deactivate();
@@ -405,7 +226,6 @@ class SettingsScreen extends StatelessWidget {
                 );
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
             child: Text(l.t('licenseDeactivate')),
           ),
         ],
@@ -413,22 +233,19 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _confirmReset(BuildContext context, AppLocalizations l, SettingsProvider settings) {
+  void _confirmReset(
+      BuildContext context, AppLocalizations l, SettingsProvider settings) {
+    final p = Paper.of(context);
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text(l.t('settingsResetAll'),
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-        content: Text(l.t('settingsResetConfirm'),
-            style: const TextStyle(fontSize: 14, color: AppTheme.textSecondary)),
+        title: Text(l.t('settingsResetAll')),
+        content: Text(l.t('settingsResetConfirm')),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.t('cancel'),
-                style: const TextStyle(color: AppTheme.textSecondary)),
-          ),
-          ElevatedButton(
+              onPressed: () => Navigator.pop(ctx), child: Text(l.t('cancel'))),
+          TextButton(
+            style: TextButton.styleFrom(foregroundColor: p.reject),
             onPressed: () async {
               Navigator.pop(ctx);
               await settings.resetAll();
@@ -436,7 +253,6 @@ class SettingsScreen extends StatelessWidget {
                 AppSnackBar.success(context, l.t('settingsResetDone'));
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.error),
             child: Text(l.t('settingsResetAll')),
           ),
         ],
@@ -445,210 +261,51 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-// =============================================================================
-// Reusable widgets
-// =============================================================================
-
-class _SectionHeader extends StatelessWidget {
-  final String title;
-  final IconData icon;
-  const _SectionHeader({required this.title, required this.icon});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8, top: 4),
-      child: Row(children: [
-        Icon(icon, size: 15, color: AppTheme.primary),
-        const SizedBox(width: 7),
-        Text(title,
-            style: const TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.primary,
-                letterSpacing: 0.5)),
-      ]),
-    );
-  }
-}
-
-class _SettingsCard extends StatelessWidget {
+/// A white sheet holding ruled rows, padded at the sides.
+class _Sheet extends StatelessWidget {
   final List<Widget> children;
-  const _SettingsCard({required this.children});
-
+  const _Sheet({required this.children});
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.dividerColor),
-        boxShadow: [
-          BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 2)),
-        ],
-      ),
-      child: Column(children: children),
-    );
-  }
+  Widget build(BuildContext context) => PaperSheet(
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: children));
 }
 
-class _Divider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    return const Divider(height: 1, indent: 56, endIndent: 16, color: AppTheme.dividerColor);
-  }
-}
-
-class _SectionNote extends StatelessWidget {
-  final String text;
-  const _SectionNote(this.text);
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
-      child: Text(text,
-          style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary)),
-    );
-  }
-}
-
-class _SwitchTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
-  final String title;
-  final String subtitle;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-  const _SwitchTile({
-    required this.icon,
-    required this.iconColor,
-    required this.title,
-    required this.subtitle,
-    required this.value,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-            color: iconColor.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon, color: iconColor, size: 20),
-      ),
-      title: Text(title,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600,
-              color: AppTheme.textPrimary)),
-      subtitle: Text(subtitle,
-          style: const TextStyle(fontSize: 12, color: AppTheme.textSecondary)),
-      trailing: Switch.adaptive(
-        value: value,
-        onChanged: onChanged,
-        activeColor: AppTheme.primary,
-      ),
-    );
-  }
-}
-
-class _VisibilityTile extends StatelessWidget {
-  final IconData icon;
-  final Color iconColor;
+class _SwitchRow extends StatelessWidget {
   final String title;
   final String? subtitle;
-  final String sectionKey;
-  final SettingsProvider settings;
-  const _VisibilityTile({
-    required this.icon,
-    required this.iconColor,
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final bool last;
+  const _SwitchRow({
     required this.title,
     this.subtitle,
-    required this.sectionKey,
-    required this.settings,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = settings.isVisible(sectionKey);
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-            color: visible
-                ? iconColor.withValues(alpha: 0.1)
-                : AppTheme.dividerColor,
-            borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon,
-            color: visible ? iconColor : AppTheme.textLight, size: 20),
-      ),
-      title: Text(title,
-          style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: visible ? AppTheme.textPrimary : AppTheme.textLight)),
-      subtitle: subtitle != null
-          ? Text(subtitle!,
-              style: const TextStyle(fontSize: 11, color: AppTheme.textSecondary))
-          : null,
-      trailing: Switch.adaptive(
-        value: visible,
-        onChanged: (v) => settings.setSection(sectionKey, v),
-        activeColor: iconColor,
-      ),
-    );
-  }
-}
-
-class _RadioTile extends StatelessWidget {
-  final String title;
-  final String value;
-  final String groupValue;
-  final ValueChanged<String?> onChanged;
-  final IconData icon;
-  final Color iconColor;
-  const _RadioTile({
-    required this.title,
     required this.value,
-    required this.groupValue,
     required this.onChanged,
-    required this.icon,
-    required this.iconColor,
+    this.last = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final selected = value == groupValue;
-    return ListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
-      leading: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-            color: selected
-                ? iconColor.withValues(alpha: 0.12)
-                : AppTheme.dividerColor,
-            borderRadius: BorderRadius.circular(10)),
-        child: Icon(icon,
-            color: selected ? iconColor : AppTheme.textLight, size: 20),
+    final p = Paper.of(context);
+    return MergeSemantics(
+      child: RuledRow(
+        last: last,
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        onTap: () => onChanged(!value),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 16, color: value ? p.ink : p.muted)),
+              if (subtitle != null) MetaText(subtitle!),
+            ]),
+          ),
+          const SizedBox(width: 10),
+          Switch.adaptive(value: value, onChanged: onChanged),
+        ]),
       ),
-      title: Text(title,
-          style: TextStyle(
-              fontSize: 14,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-              color: selected ? AppTheme.textPrimary : AppTheme.textSecondary)),
-      trailing: Radio<String>(
-        value: value,
-        groupValue: groupValue,
-        onChanged: onChanged,
-        activeColor: iconColor,
-      ),
-      onTap: () => onChanged(value),
     );
   }
 }

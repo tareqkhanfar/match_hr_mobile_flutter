@@ -1,11 +1,79 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+
 import '../l10n/app_localizations.dart';
+import '../main.dart' show SplashScreen;
 import '../providers/license_provider.dart';
 import '../services/erpnext_api_service.dart';
 import '../utils/theme.dart';
+import '../widgets/paper.dart';
 import 'login_screen.dart';
+
+/// Logo and app name above the sheet, shared by both licence screens.
+class _Masthead extends StatelessWidget {
+  const _Masthead();
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = Paper.of(context);
+    return Row(children: [
+      Container(
+        width: 56,
+        height: 56,
+        padding: const EdgeInsets.all(6),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(Paper.sheetRadius),
+          border: Border.all(color: p.edge),
+        ),
+        child: Image.asset('assets/images/logo.png',
+            fit: BoxFit.contain, excludeFromSemantics: true),
+      ),
+      const SizedBox(width: 14),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(l.t('appName'),
+              style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w700,
+                  height: 1.25,
+                  color: p.ink)),
+          Text(l.t('appTagline'), style: TextStyle(fontSize: 14, color: p.muted)),
+        ]),
+      ),
+    ]);
+  }
+}
+
+/// Error note with a red rule at the start edge.
+class _ErrorNote extends StatelessWidget {
+  final String title;
+  final String? detail;
+  const _ErrorNote({required this.title, this.detail});
+  @override
+  Widget build(BuildContext context) {
+    final p = Paper.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 10, 8),
+        decoration: BoxDecoration(
+          color: p.reject.withValues(alpha: .07),
+          border: BorderDirectional(start: BorderSide(color: p.reject, width: 3)),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              style: TextStyle(
+                  fontSize: 14, fontWeight: FontWeight.w600, color: p.reject)),
+          if (detail != null && detail!.isNotEmpty && detail != title)
+            Text(detail!, style: TextStyle(fontSize: 13, color: p.muted)),
+        ]),
+      ),
+    );
+  }
+}
 
 // =============================================================================
 // License Activation Screen — shown on first launch (no license stored)
@@ -23,21 +91,8 @@ class _LicenseActivationScreenState extends State<LicenseActivationScreen>
   final _codeController = TextEditingController();
   final _focusNode = FocusNode();
   bool _loading = false;
-  late AnimationController _shakeCtrl;
-  late Animation<double> _shakeAnim;
-
-  @override
-  void initState() {
-    super.initState();
-    _shakeCtrl = AnimationController(
-        vsync: this, duration: const Duration(milliseconds: 500));
-    _shakeAnim = Tween<double>(begin: 0, end: 10)
-        .chain(CurveTween(curve: Curves.elasticIn))
-        .animate(_shakeCtrl);
-    _shakeCtrl.addStatusListener((s) {
-      if (s == AnimationStatus.completed) _shakeCtrl.reset();
-    });
-  }
+  late final AnimationController _shakeCtrl = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 360));
 
   @override
   void dispose() {
@@ -47,316 +102,33 @@ class _LicenseActivationScreenState extends State<LicenseActivationScreen>
     super.dispose();
   }
 
+  void _shake() {
+    HapticFeedback.mediumImpact();
+    if (MediaQuery.of(context).disableAnimations) return;
+    _shakeCtrl.forward(from: 0);
+  }
+
   Future<void> _activate() async {
     final code = _codeController.text.trim();
     if (code.isEmpty) {
-      _shakeCtrl.forward();
+      _shake();
       _focusNode.requestFocus();
       return;
     }
+    FocusScope.of(context).unfocus();
     setState(() => _loading = true);
     final license = context.read<LicenseProvider>();
     final ok = await license.activate(code);
     if (!mounted) return;
     setState(() => _loading = false);
     if (!ok) {
-      _shakeCtrl.forward();
+      _shake();
       return;
     }
-    // Success — set ERP base URL and go to login
     final erpUrl = license.erpSiteUrl;
-    if (erpUrl.isNotEmpty) {
-      ErpNextApiService().setBaseUrl(erpUrl);
-    }
-    if (!mounted) return;
+    if (erpUrl.isNotEmpty) ErpNextApiService().setBaseUrl(erpUrl);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final license = context.watch<LicenseProvider>();
-
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1A237E), Color(0xFF0D47A1), Color(0xFF01579B)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Logo area
-                  Container(
-                    width: 90,
-                    height: 90,
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(22),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.25),
-                          blurRadius: 24,
-                          offset: const Offset(0, 8),
-                        ),
-                      ],
-                    ),
-                    padding: const EdgeInsets.all(10),
-                    child: Image.asset('assets/images/logo.png',
-                        fit: BoxFit.contain),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l.t('appName'),
-                    style: const TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                      letterSpacing: -0.5,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      l.t('licenseActivation'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.white.withValues(alpha: 0.85),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 40),
-
-                  // Card
-                  Container(
-                    padding: const EdgeInsets.all(24),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      boxShadow: [
-                        BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.15),
-                          blurRadius: 30,
-                          offset: const Offset(0, 10),
-                        ),
-                      ],
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Title
-                        Row(children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(Icons.key_rounded,
-                                color: AppTheme.primary, size: 20),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(l.t('licenseEnterCode'),
-                                    style: const TextStyle(
-                                        fontSize: 15,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppTheme.textPrimary)),
-                                const SizedBox(height: 2),
-                                Text(l.t('licenseEnterCodeSub'),
-                                    style: const TextStyle(
-                                        fontSize: 12,
-                                        color: AppTheme.textSecondary)),
-                              ],
-                            ),
-                          ),
-                        ]),
-                        const SizedBox(height: 20),
-
-                        // Code input
-                        AnimatedBuilder(
-                          animation: _shakeAnim,
-                          builder: (_, child) => Transform.translate(
-                            offset: Offset(_shakeAnim.value *
-                                ((_shakeCtrl.value * 10).toInt().isEven ? 1 : -1), 0),
-                            child: child,
-                          ),
-                          child: TextField(
-                            controller: _codeController,
-                            focusNode: _focusNode,
-                            textCapitalization: TextCapitalization.characters,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 1.5,
-                              fontFamily: 'monospace',
-                            ),
-                            textAlign: TextAlign.center,
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                  RegExp(r'[A-Za-z0-9\-]')),
-                              UpperCaseTextFormatter(),
-                            ],
-                            decoration: InputDecoration(
-                              hintText: 'MTCH-XXXX-XXXX-XXXXX-XXXXXX-XXXX',
-                              hintStyle: TextStyle(
-                                fontSize: 13,
-                                color: AppTheme.textLight.withValues(alpha: 0.5),
-                                fontWeight: FontWeight.w500,
-                                letterSpacing: 1,
-                              ),
-                              filled: true,
-                              fillColor: AppTheme.surface,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                              enabledBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                    color: AppTheme.dividerColor, width: 1.5),
-                              ),
-                              focusedBorder: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                    color: AppTheme.primary, width: 2),
-                              ),
-                              contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 16, vertical: 16),
-                            ),
-                            onSubmitted: (_) => _activate(),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-
-                        // Error message
-                        if (license.errorMessage.isNotEmpty)
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 12, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: AppTheme.error.withValues(alpha: 0.08),
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(
-                                  color: AppTheme.error.withValues(alpha: 0.3)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.error_outline_rounded,
-                                    color: AppTheme.error, size: 18),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      if (license.errorCode.isNotEmpty)
-                                        Text(
-                                          _friendlyErrorCode(
-                                              license.errorCode, l),
-                                          style: const TextStyle(
-                                            fontSize: 12,
-                                            fontWeight: FontWeight.w700,
-                                            color: AppTheme.error,
-                                          ),
-                                        ),
-                                      Text(
-                                        license.errorMessage,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: AppTheme.error,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        const SizedBox(height: 20),
-
-                        // Activate button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 50,
-                          child: ElevatedButton(
-                            onPressed: _loading ? null : _activate,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: AppTheme.primary,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14)),
-                              elevation: 0,
-                            ),
-                            child: _loading
-                                ? const SizedBox(
-                                    width: 22,
-                                    height: 22,
-                                    child: CircularProgressIndicator(
-                                        strokeWidth: 2.5,
-                                        color: Colors.white))
-                                : Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      const Icon(Icons.verified_rounded,
-                                          size: 20),
-                                      const SizedBox(width: 8),
-                                      Text(l.t('licenseActivateBtn'),
-                                          style: const TextStyle(
-                                              fontSize: 15,
-                                              fontWeight: FontWeight.w700)),
-                                    ],
-                                  ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 30),
-
-                  // Footer info
-                  Text(
-                    l.t('licenseContactSupport'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.6),
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    l.t('poweredBy'),
-                    style: TextStyle(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.4),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 
@@ -372,161 +144,204 @@ class _LicenseActivationScreenState extends State<LicenseActivationScreen>
         return l.t('licenseErrAppMismatch');
       case 'DEVICE_LIMIT':
         return l.t('licenseErrDeviceLimit');
-      case 'INVALID_LICENSE':
-        return l.t('licenseErrInvalid');
       case 'NETWORK_ERROR':
         return l.t('licenseErrNetwork');
       default:
-        return code;
+        return l.t('licenseErrInvalid');
     }
   }
-}
-
-// =============================================================================
-// License Expired Screen — shown when license is expired/revoked/suspended
-// =============================================================================
-
-class LicenseExpiredScreen extends StatelessWidget {
-  const LicenseExpiredScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final p = Paper.of(context);
     final license = context.watch<LicenseProvider>();
 
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF37474F), Color(0xFF263238)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
               child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  // Icon
-                  Container(
-                    width: 90,
-                    height: 90,
-                    decoration: BoxDecoration(
-                      color: AppTheme.error.withValues(alpha: 0.15),
-                      shape: BoxShape.circle,
-                    ),
-                    child: const Icon(Icons.block_rounded,
-                        color: AppTheme.error, size: 44),
-                  ),
-                  const SizedBox(height: 24),
-                  Text(
-                    l.t('licenseExpiredTitle'),
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    l.t('licenseExpiredMsg'),
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.7),
-                      height: 1.5,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 16),
-
-                  // Error detail
-                  if (license.errorMessage.isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 16, vertical: 12),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.15)),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.info_outline_rounded,
-                              color: AppTheme.warning, size: 18),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              license.errorMessage,
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: Colors.white.withValues(alpha: 0.8),
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Masthead(),
+                    const SizedBox(height: 24),
+                    PaperSheet(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SheetHeader(l.t('licenseActivation'), size: 21),
+                            const SizedBox(height: 6),
+                            Text(l.t('licenseEnterCodeSub'),
+                                style: TextStyle(fontSize: 14, color: p.muted)),
+                            const SizedBox(height: 18),
+                            PrintLabel(l.t('licenseEnterCode')),
+                            const SizedBox(height: 4),
+                            AnimatedBuilder(
+                              animation: _shakeCtrl,
+                              builder: (_, child) {
+                                final t = _shakeCtrl.value;
+                                final dx = t == 0 || t == 1
+                                    ? 0.0
+                                    : 8 * (1 - t) * ((t * 8).floor().isEven ? 1 : -1);
+                                return Transform.translate(
+                                    offset: Offset(dx, 0), child: child);
+                              },
+                              child: Directionality(
+                                textDirection: TextDirection.ltr,
+                                child: TextField(
+                                  controller: _codeController,
+                                  focusNode: _focusNode,
+                                  autocorrect: false,
+                                  enableSuggestions: false,
+                                  textCapitalization:
+                                      TextCapitalization.characters,
+                                  textInputAction: TextInputAction.go,
+                                  style: Paper.stamp(size: 17, color: p.stamp)
+                                      .copyWith(letterSpacing: 1),
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.allow(
+                                        RegExp(r'[A-Za-z0-9\-]')),
+                                    UpperCaseTextFormatter(),
+                                  ],
+                                  decoration: InputDecoration(
+                                    hintText: 'MTCH-XXXX-XXXX-…',
+                                    hintStyle: Paper.stamp(size: 16, color: p.faint),
+                                  ),
+                                  onSubmitted: (_) => _activate(),
+                                ),
                               ),
                             ),
-                          ),
-                        ],
-                      ),
+                            if (license.errorMessage.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _ErrorNote(
+                                title: license.errorCode.isNotEmpty
+                                    ? _friendlyErrorCode(license.errorCode, l)
+                                    : license.errorMessage,
+                                detail: license.errorMessage,
+                              ),
+                            ],
+                            const SizedBox(height: 20),
+                            FilledButton(
+                              onPressed: _loading ? null : _activate,
+                              child: _loading
+                                  ? SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2.5, color: p.sheet))
+                                  : Text(l.t('licenseActivateBtn')),
+                            ),
+                          ]),
                     ),
-                  const SizedBox(height: 32),
+                    const SizedBox(height: 16),
+                    Text(l.t('licenseContactSupport'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: p.muted)),
+                  ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-                  // Retry button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: () => license.init(),
-                      icon: const Icon(Icons.refresh_rounded, size: 20),
-                      label: Text(l.t('licenseRetry'),
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700)),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
-                        elevation: 0,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+// =============================================================================
+// License Expired Screen
+// =============================================================================
 
-                  // Enter new code button
-                  SizedBox(
-                    width: double.infinity,
-                    height: 50,
-                    child: OutlinedButton.icon(
-                      onPressed: () async {
-                        await license.deactivate();
-                      },
-                      icon: const Icon(Icons.key_rounded, size: 20),
-                      label: Text(l.t('licenseEnterNew'),
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w700)),
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: BorderSide(
-                            color: Colors.white.withValues(alpha: 0.4)),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 30),
+class LicenseExpiredScreen extends StatefulWidget {
+  const LicenseExpiredScreen({super.key});
+  @override
+  State<LicenseExpiredScreen> createState() => _LicenseExpiredScreenState();
+}
 
-                  Text(
-                    l.t('licenseContactSupport'),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.white.withValues(alpha: 0.5),
+class _LicenseExpiredScreenState extends State<LicenseExpiredScreen> {
+  bool _busy = false;
+
+  Future<void> _retry() async {
+    setState(() => _busy = true);
+    final license = context.read<LicenseProvider>();
+    await license.init();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (license.status != LicenseStatus.expired &&
+        license.status != LicenseStatus.notActivated) {
+      Navigator.of(context).pushReplacement(
+          MaterialPageRoute(builder: (_) => const SplashScreen()));
+    }
+  }
+
+  Future<void> _enterNew() async {
+    await context.read<LicenseProvider>().deactivate();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const LicenseActivationScreen()));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final p = Paper.of(context);
+    final license = context.watch<LicenseProvider>();
+
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const _Masthead(),
+                    const SizedBox(height: 24),
+                    PaperSheet(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SheetHeader(l.t('licenseExpiredTitle'),
+                                size: 21,
+                                trailing: InkStamp(l.t('tc.sExpired'),
+                                    color: p.reject, tilt: -4, fontSize: 12)),
+                            const SizedBox(height: 10),
+                            Text(l.t('licenseExpiredMsg'),
+                                style: TextStyle(
+                                    fontSize: 15, height: 1.5, color: p.ink)),
+                            if (license.errorMessage.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              _ErrorNote(title: license.errorMessage),
+                            ],
+                            const SizedBox(height: 20),
+                            FilledButton(
+                              onPressed: _busy ? null : _retry,
+                              child: _busy
+                                  ? SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                          strokeWidth: 2.5, color: p.sheet))
+                                  : Text(l.t('licenseRetry')),
+                            ),
+                            const SizedBox(height: 10),
+                            OutlinedButton(
+                              onPressed: _busy ? null : _enterNew,
+                              child: Text(l.t('licenseEnterNew')),
+                            ),
+                          ]),
                     ),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
+                    const SizedBox(height: 16),
+                    Text(l.t('licenseContactSupport'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 13, color: p.muted)),
+                  ]),
             ),
           ),
         ),

@@ -1,34 +1,56 @@
 import 'package:flutter/material.dart';
 import '../services/erpnext_api_service.dart';
 import '../utils/theme.dart';
+import 'paper.dart';
 
+/// Document status as a rubber stamp (see DESIGN.md: statuses are stamps).
 class StatusBadge extends StatelessWidget {
   final String status;
   final String? localizedLabel;
   final double fontSize;
   const StatusBadge(
-      {super.key, required this.status, this.localizedLabel, this.fontSize = 11});
+      {super.key, required this.status, this.localizedLabel, this.fontSize = 12});
 
   @override
   Widget build(BuildContext context) {
-    final color = AppTheme.getStatusColor(status);
-    final label = (localizedLabel ?? status).toUpperCase();
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(6),
-          border: Border.all(color: color.withValues(alpha: 0.3))),
-      child: Text(label,
-          style: TextStyle(
-              color: color,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.5)),
-    );
+    final p = Paper.of(context);
+    final color = _ink(p, status);
+    return InkStamp(localizedLabel ?? status,
+        color: color, tilt: inkTilt(status, max: 4), fontSize: fontSize);
+  }
+
+  static Color _ink(PaperColors p, String status) {
+    switch (status.toLowerCase()) {
+      case 'approved':
+      case 'completed':
+      case 'present':
+      case 'paid':
+      case 'claimed':
+        return p.approve;
+      case 'rejected':
+      case 'absent':
+      case 'overdue':
+      case 'on leave':
+        return p.reject;
+      case 'pending':
+      case 'open':
+      case 'pending approval':
+      case 'draft':
+      case 'unpaid':
+      case 'half day':
+        return p.pending;
+      case 'submitted':
+      case 'working':
+        return p.print;
+      case 'cancelled':
+        return p.faint;
+      default:
+        return p.muted;
+    }
   }
 }
 
+/// Figure with a printed label, on a sheet.
 class InfoCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -45,40 +67,19 @@ class InfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = Paper.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.dividerColor)),
+      child: PaperSheet(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Container(
-                padding: const EdgeInsets.all(7),
-                decoration: BoxDecoration(
-                    color: (iconColor ?? AppTheme.primary).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(9)),
-                child: Icon(icon, color: iconColor ?? AppTheme.primary, size: 18)),
-          ]),
+          PrintLabel(title, size: 12),
           const Spacer(),
-          Text(value,
-              style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
-          const SizedBox(height: 1),
-          Text(title,
-              style: const TextStyle(
-                  fontSize: 11,
-                  color: AppTheme.textSecondary,
-                  fontWeight: FontWeight.w500),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: StampText(value, size: 22, color: iconColor ?? p.stamp),
+          ),
         ]),
       ),
     );
@@ -95,22 +96,11 @@ class SectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(title,
-            style: const TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary)),
-        if (actionText != null)
-          TextButton(
-              onPressed: onAction,
-              child: Text(actionText!,
-                  style: const TextStyle(
-                      fontSize: 13,
-                      color: AppTheme.primaryLight,
-                      fontWeight: FontWeight.w600))),
-      ]),
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+      child: SectionTitle(title,
+          trailing: actionText == null
+              ? null
+              : TextButton(onPressed: onAction, child: Text(actionText!))),
     );
   }
 }
@@ -129,29 +119,14 @@ class EmptyState extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.all(40),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-          Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                  color: AppTheme.primary.withValues(alpha: 0.08),
-                  shape: BoxShape.circle),
-              child: Icon(icon, size: 48, color: AppTheme.primary)),
-          const SizedBox(height: 20),
-          Text(title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-              textAlign: TextAlign.center),
-          const SizedBox(height: 8),
-          Text(subtitle,
-              style:
-                  const TextStyle(fontSize: 14, color: AppTheme.textSecondary),
-              textAlign: TextAlign.center),
-        ]),
+        padding: const EdgeInsets.all(24),
+        child: PaperSheet(child: PaperEmpty(title: title, hint: subtitle)),
       ),
     );
   }
 }
 
+/// Ruled shortcut cell (old dashboard grid). Icon in ink, label under it.
 class QuickActionTile extends StatelessWidget {
   final IconData icon;
   final String label;
@@ -166,94 +141,62 @@ class QuickActionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = Paper.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
+      child: PaperSheet(
         padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.dividerColor)),
-        child: Column(mainAxisAlignment: MainAxisAlignment.center, mainAxisSize: MainAxisSize.min, children: [
-          Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                      colors: [color, color.withValues(alpha: 0.7)]),
-                  borderRadius: BorderRadius.circular(10)),
-              child: Icon(icon, color: Colors.white, size: 20)),
-          const SizedBox(height: 5),
-          Flexible(
-            child: Text(label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w600,
-                    color: AppTheme.textPrimary),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis),
-          ),
-        ]),
+        child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: p.ink, size: 24),
+              const SizedBox(height: 6),
+              Flexible(
+                child: Text(label,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600, color: p.ink),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis),
+              ),
+            ]),
       ),
     );
   }
 }
 
-/// Centralized SnackBar helper — success (green), error (red with full message).
+/// Snackbars: approve ink for success, reject ink for errors, ink for info.
 class AppSnackBar {
-  static void success(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(Icons.check_circle_outline, color: Colors.white, size: 18),
-        const SizedBox(width: 10),
-        Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
-      ]),
-      backgroundColor: AppTheme.success,
-      duration: const Duration(seconds: 3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      margin: const EdgeInsets.all(12),
-      behavior: SnackBarBehavior.floating,
+  static void _show(BuildContext context, String message, Color bg,
+      {Duration duration = const Duration(seconds: 3), bool dismiss = false}) {
+    final messenger = ScaffoldMessenger.of(context);
+    messenger.hideCurrentSnackBar();
+    messenger.showSnackBar(SnackBar(
+      content: Text(message, style: const TextStyle(fontSize: 14, color: Colors.white)),
+      backgroundColor: bg,
+      duration: duration,
+      action: dismiss
+          ? SnackBarAction(
+              label: '✕',
+              textColor: Colors.white,
+              onPressed: messenger.hideCurrentSnackBar)
+          : null,
     ));
   }
+
+  static void success(BuildContext context, String message) =>
+      _show(context, message, AppTheme.success);
 
   static void error(BuildContext context, dynamic exception) {
     final isAr = Localizations.localeOf(context).languageCode == 'ar';
     final msg = ApiErrorHelper.extract(exception, isArabic: isAr);
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Icon(Icons.error_outline, color: Colors.white, size: 18),
-        const SizedBox(width: 10),
-        Expanded(child: Text(msg, style: const TextStyle(fontSize: 13))),
-      ]),
-      backgroundColor: AppTheme.error,
-      duration: const Duration(seconds: 5),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      margin: const EdgeInsets.all(12),
-      behavior: SnackBarBehavior.floating,
-      action: SnackBarAction(
-        label: '✕',
-        textColor: Colors.white,
-        onPressed: () =>
-            ScaffoldMessenger.of(context).hideCurrentSnackBar(),
-      ),
-    ));
+    _show(context, msg, AppTheme.error,
+        duration: const Duration(seconds: 5), dismiss: true);
   }
 
-  static void info(BuildContext context, String message) {
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(Icons.info_outline, color: Colors.white, size: 18),
-        const SizedBox(width: 10),
-        Expanded(child: Text(message, style: const TextStyle(fontSize: 13))),
-      ]),
-      backgroundColor: AppTheme.info,
-      duration: const Duration(seconds: 3),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      margin: const EdgeInsets.all(12),
-      behavior: SnackBarBehavior.floating,
-    ));
-  }
+  static void info(BuildContext context, String message) =>
+      _show(context, message, AppTheme.textPrimary);
 }
 
 /// Extracts a clean, locale-aware message from any exception type.

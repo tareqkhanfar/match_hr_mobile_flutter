@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'timecard_strings.dart';
 
 class AppLocalizations {
   final Locale locale;
@@ -672,8 +673,31 @@ class AppLocalizations {
     },
   };
 
-  String t(String key) =>
-      _s[locale.languageCode]?[key] ?? _s['en']![key] ?? key;
+  String t(String key) {
+    final lang = locale.languageCode;
+    return timecardStrings[lang]?[key] ??
+        _s[lang]?[key] ??
+        timecardStrings['en']?[key] ??
+        _s['en']![key] ??
+        key;
+  }
+
+  /// [t] with {placeholder} substitution.
+  String tf(String key, Map<String, Object?> args) {
+    var s = t(key);
+    args.forEach((k, v) => s = s.replaceAll('{$k}', '${v ?? ''}'));
+    return s;
+  }
+
+  String monthName(int m) => (isArabic ? tcMonthsAr : tcMonthsEn)[m - 1];
+  String monthYear(DateTime d) => '${monthName(d.month)} ${d.year}';
+  String weekday(DateTime d) => (isArabic ? tcWeekdaysAr : tcWeekdaysEn)[d.weekday];
+  String weekdayShort(int weekday) =>
+      (isArabic ? tcWeekdaysShortAr : tcWeekdaysShortEn)[weekday];
+
+  /// "20 December" / "20 ديسمبر"; with [year] adds the year.
+  String dayMonth(DateTime d, {bool year = false}) =>
+      '${d.day} ${monthName(d.month)}${year ? ' ${d.year}' : ''}';
 
   // Localized leave types (display only — API uses English keys)
   static const List<String> _leaveTypeKeys = [
