@@ -1,0 +1,59 @@
+# بناء نسخة iOS من Match HR ورفعها إلى App Store Connect (TestFlight).
+#
+# قبل أول تشغيل، يلزم (مرة واحدة):
+#   1. في Apple Developer → Identifiers: معرّف التطبيق com.matchsystems.matchHr
+#      مع تفعيل قدرة "NFC Tag Reading" (التطبيق يقرأ بطاقات NFC للحضور).
+#   2. في App Store Connect → Apps: تطبيق جديد بنفس المعرّف، باسم Match HR.
+#   3. في Codemagic → Code signing identities: شهادة Apple Distribution
+#      (نفس شهادة match_education تكفي) + ملف App Store provisioning profile
+#      للمعرّف com.matchsystems.matchHr، يُنشأ بعد تفعيل NFC في الخطوة 1.
+#   4. مفتاح App Store Connect الموجود بالحساب "match erp mobile" يُستعمل هنا
+#      بشرط أن يخصّ نفس فريق Apple Developer.
+#
+# التشغيل يدوي فقط (لا triggering): كل بناء iOS يستهلك دقائق مدفوعة.
+
+workflows:
+  ios-app-store:
+    name: iOS → App Store Connect
+    max_build_duration: 60
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: "match erp mobile"
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: com.matchsystems.matchHr
+      # نفس نسخة جهاز التطوير.
+      flutter: 3.44.4
+      xcode: latest
+      cocoapods: default
+    scripts:
+      - name: Get packages
+        script: flutter pub get
+      - name: Install pods
+        script: |
+          cd ios
+          pod install --repo-update
+      - name: Apply code signing profiles
+        script: xcode-project use-profiles
+      - name: Build ipa
+        # رقم البناء يزيد تلقائياً مع كل تشغيل؛ رقم الإصدار من pubspec.
+        script: |
+          flutter build ipa --release \
+            --build-number=$BUILD_NUMBER \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      email:
+        recipients:
+          - tareqkhanfar29@gmail.com
+        notify:
+          success: true
+          failure: true
+      app_store_connect:
+        auth: integration
+        # يصل البناء إلى TestFlight؛ الإرسال للمراجعة يدوي من App Store Connect.
+        submit_to_testflight: true
+        submit_to_app_store: false

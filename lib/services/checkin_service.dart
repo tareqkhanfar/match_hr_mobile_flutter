@@ -214,10 +214,15 @@ class _NfcScanDialogState extends State<NfcScanDialog>
         if (_scanned) return;
         _scanned = true;
         var tagId = 'unknown';
-        for (final tech in const ['nfca', 'nfcb', 'nfcf', 'nfcv', 'isodep']) {
+        // Android keys first, then the iOS (Core NFC) ones; FeliCa on iOS
+        // carries its id as currentIDm.
+        for (final tech in const [
+          'nfca', 'nfcb', 'nfcf', 'nfcv', 'isodep',
+          'mifare', 'iso7816', 'iso15693', 'felica',
+        ]) {
           final t = tag.data[tech];
           if (t != null) {
-            final raw = t['identifier'];
+            final raw = t['identifier'] ?? t['currentIDm'];
             if (raw is List && raw.isNotEmpty) {
               tagId = raw
                   .map((b) =>
