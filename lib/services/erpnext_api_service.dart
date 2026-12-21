@@ -655,6 +655,31 @@ class ErpNextApiService {
   // SALARY METHODS
   // ═══════════════════════════════════════════════════════════════════════════
 
+  // ─── Approvals (session user as approver) ───────────────────────────────
+
+  /// Leave applications and expense claims waiting for the signed-in user's
+  /// decision: {leaves: [...], expenses: [...], count}.
+  Future<Map<String, dynamic>> getPendingApprovals() async {
+    final data = await _callMobile('approval.get_pending_approvals');
+    return data is Map<String, dynamic> ? data : {};
+  }
+
+  /// Approves or rejects, then submits. [action] is 'approve' or 'reject'.
+  Future<Map<String, dynamic>> decideRequest({
+    required String doctype,
+    required String name,
+    required String action,
+    String? reason,
+  }) async {
+    final data = await _callMobile('approval.decide', body: {
+      'doctype': doctype,
+      'name': name,
+      'action': action,
+      if (reason != null && reason.trim().isNotEmpty) 'reason': reason.trim(),
+    });
+    return data is Map<String, dynamic> ? data : {};
+  }
+
   Future<List<dynamic>> getSalarySlips(String employee, {int limit = 12}) async {
     final data = await _callMobile('salary.get_salary_slips', body: {
       'employee': employee,

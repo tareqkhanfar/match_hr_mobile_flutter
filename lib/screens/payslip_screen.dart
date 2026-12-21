@@ -32,7 +32,10 @@ class PayslipScreenState extends State<PayslipScreen> {
 
   Future<void> reload() async {
     final eid = context.read<AuthProvider>().employeeId;
-    if (eid.isEmpty) return;
+    if (eid.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = _slips.isEmpty);
     try {
       final list = await _api.getSalarySlips(eid);
@@ -143,6 +146,20 @@ class PayslipScreenState extends State<PayslipScreen> {
           valueColor: minus ? p.reject : p.ink,
         );
 
+    List<(String, String)> basis(Map<String, dynamic>? d) {
+      if (d == null) return const [];
+      num n(Object? v) => num.tryParse('${v ?? ''}') ?? 0;
+      final paid = n(d['payment_days']), total = n(d['total_working_days']);
+      final reg = n(d['custom_total_regular_hours']);
+      final ot = n(d['custom_overtime_hours']);
+      return [
+        if (total > 0)
+          (l.t('tc.paidDays'), '${Fmt.num1(paid)} / ${Fmt.num1(total)}'),
+        if (reg > 0) (l.t('tc.regularHours'), Fmt.num1(reg)),
+        if (ot > 0) (l.t('tc.overtimeHours'), Fmt.num1(ot)),
+      ];
+    }
+
     return PaperSheet(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
@@ -151,6 +168,16 @@ class PayslipScreenState extends State<PayslipScreen> {
         if (_loadingSlip && d == null)
           const PaperLoading()
         else ...[
+          // What the pay was worked out from: paid days and, when match_hr
+          // fills them, regular and overtime hours. Hidden when empty.
+          if (basis(d).isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.only(top: 10, bottom: 2),
+              child: PrintLabel(l.t('tc.slipBasis'), size: 12),
+            ),
+            for (final b in basis(d)) LeaderRow.text(b.$1, value: b.$2),
+            const SizedBox(height: 6),
+          ],
           if (earnings.isNotEmpty) ...[
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 2),

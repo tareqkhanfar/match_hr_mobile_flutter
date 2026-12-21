@@ -379,10 +379,54 @@ Object? _route(String method, Map<String, dynamic> body) {
           'status': 'Submitted'
         },
       ];
+    case 'approval.get_pending_approvals':
+      if (!_withApprovals) return {'leaves': [], 'expenses': [], 'count': 0};
+      return {
+        'leaves': [
+          {
+            'kind': 'leave',
+            'name': 'HR-LAP-2026-00174',
+            'employee': '1050',
+            'employee_name': 'عبد الرحمن زيد سلامة',
+            'designation': 'ممثل خدمة عملاء',
+            'branch': 'الخليل',
+            'leave_type': 'Annual Leave',
+            'from_date': '2026-12-20',
+            'to_date': '2026-12-23',
+            'total_leave_days': 3,
+            'description': 'مناسبة اجتماعية - عرس أخ في عمّان، والسفر يحتاج يومين',
+            'balance': 14,
+          },
+        ],
+        'expenses': [
+          {
+            'kind': 'expense',
+            'name': 'HR-EXP-2026-00035',
+            'employee': '1094',
+            'employee_name': 'ليث علي صبيح',
+            'designation': 'مصمم جرافيك',
+            'branch': 'رام الله - المقر الرئيسي',
+            'posting_date': '2026-12-12',
+            'total_claimed_amount': 573,
+            'currency': 'ILS',
+            'items': [
+              {'expense_type': 'Travel', 'description': 'وقود سيارة التوزيع', 'expense_date': '2026-11-29', 'amount': 190},
+              {'expense_type': 'Office Supplies', 'description': 'قرطاسية ومستلزمات مكتبية', 'expense_date': '2026-12-12', 'amount': 383},
+            ],
+          },
+        ],
+        'count': 2,
+      };
+    case 'approval.decide':
+      return {'name': body['name'], 'doctype': body['doctype'], 'decision': body['action'] == 'approve' ? 'Approved' : 'Rejected'};
     case 'salary.get_salary_slip':
       return {
         'name': body['name'],
         'currency': 'ILS',
+        'payment_days': 20,
+        'total_working_days': 21,
+        'custom_total_regular_hours': 158.5,
+        'custom_overtime_hours': 6.5,
         'earnings': [
           {'salary_component': 'الراتب الأساسي', 'amount': 4200},
           {'salary_component': 'بدل مواصلات', 'amount': 400},
@@ -431,6 +475,8 @@ Object? _route(String method, Map<String, dynamic> body) {
   }
   return null;
 }
+
+bool _withApprovals = false;
 
 final _client = MockClient((req) async {
   final method = req.url.path.split('match_hr.api.mobile.').last;
@@ -701,6 +747,33 @@ void main() {
     await run(t, 'p3-big-reports', size: s, home: big(const ReportsScreen()));
     await run(t, 'p3-big-tasks', size: s, home: big(const TasksScreen()));
     await run(t, 'p3-big-login', size: s, home: big(const LoginScreen()));
+  });
+
+  testWidgets('approvals: list, leave sheet, reject flow, expense sheet', (t) async {
+    _withApprovals = true;
+    addTearDown(() => _withApprovals = false);
+    for (final (lang, size) in [('ar', const Size(360, 780)), ('en', const Size(390, 844))]) {
+      await run(t, '$lang-approvals-card', lang: lang,
+          platform: TargetPlatform.android, size: size, then: (t) async {
+        await tab(t, lang == 'ar' ? 'طلباتي' : 'Requests', '$lang-approvals-1-list');
+        await t.tap(find.text(lang == 'ar' ? 'عبد الرحمن زيد سلامة' : 'عبد الرحمن زيد سلامة').first);
+        await _settle(t);
+        await _shot(t, '$lang-approvals-2-leave');
+        await t.tap(find.text(lang == 'ar' ? 'رفض' : 'Reject'));
+        await _settle(t);
+        await _shot(t, '$lang-approvals-3-reject');
+        await t.tap(find.text(lang == 'ar' ? 'تأكيد الرفض' : 'Confirm rejection'));
+        await t.pump(const Duration(milliseconds: 300));
+        await _shot(t, '$lang-approvals-4-stamped');
+        await _settle(t);
+        await t.tap(find.text('ليث علي صبيح').first);
+        await _settle(t);
+        await _shot(t, '$lang-approvals-5-expense');
+        await t.tap(find.text(lang == 'ar' ? 'اعتماد' : 'Approve').last);
+        await _settle(t);
+        await tab(t, lang == 'ar' ? 'الراتب' : 'Salary', '$lang-approvals-6-salary');
+      });
+    }
   });
 
   // ── Google Play screenshots (raw; framed by store/tools/frame_shots.py) ──

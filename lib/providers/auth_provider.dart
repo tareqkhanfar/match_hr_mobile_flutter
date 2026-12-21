@@ -37,16 +37,31 @@ class AuthProvider with ChangeNotifier {
     } catch (_) {}
   }
 
+  /// The login response carries the user, not the employee record; screens
+  /// need the Employee (its name is the employee id), so read it here.
+  Future<void> _loadEmployee() async {
+    try {
+      final empInfo = await _api.getCurrentEmployeeInfo();
+      if ((empInfo['name'] ?? '').toString().isNotEmpty) {
+        _employee = empInfo;
+      } else if (_employee?['employee'] is Map) {
+        _employee = Map<String, dynamic>.from(_employee!['employee'] as Map);
+      }
+      _userEmail = (empInfo['user_id'] as String?) ?? _userEmail;
+    } catch (_) {
+      if (_employee?['employee'] is Map) {
+        _employee = Map<String, dynamic>.from(_employee!['employee'] as Map);
+      }
+    }
+  }
+
   Future<void> checkAuth() async {
     final loggedIn = await _api.isLoggedIn();
     if (loggedIn) {
       try {
         _employee = await _api.getLoggedUser();
         _status = AuthStatus.authenticated;
-        try {
-          final empInfo = await _api.getCurrentEmployeeInfo();
-          _userEmail = empInfo['user_id'] as String?;
-        } catch (_) {}
+        await _loadEmployee();
         await _fetchCurrency();
       } catch (e) {
         _status = AuthStatus.unauthenticated;
@@ -66,10 +81,7 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
-        try {
-          final empInfo = await _api.getCurrentEmployeeInfo();
-          _userEmail = empInfo['user_id'] as String?;
-        } catch (_) {}
+        await _loadEmployee();
         await _fetchCurrency();
         notifyListeners();
         return true;
@@ -96,10 +108,7 @@ class AuthProvider with ChangeNotifier {
       if (result['success'] == true) {
         _employee = result['user'];
         _status = AuthStatus.authenticated;
-        try {
-          final empInfo = await _api.getCurrentEmployeeInfo();
-          _userEmail = empInfo['user_id'] as String?;
-        } catch (_) {}
+        await _loadEmployee();
         await _fetchCurrency();
         notifyListeners();
         return true;

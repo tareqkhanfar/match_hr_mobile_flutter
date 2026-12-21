@@ -40,6 +40,7 @@ class CardScreenState extends State<CardScreen> {
   List<RequestItem> _pending = [];
   int _openTasks = 0;
   int _unread = 0;
+  int _toSign = 0; // requests waiting for this user's decision
 
   @override
   void initState() {
@@ -94,6 +95,10 @@ class CardScreenState extends State<CardScreen> {
                 l: l,
                 settings: settings)
             .catchError((_) => <RequestItem>[]),
+        _api
+            .getPendingApprovals()
+            .then((m) => (m['count'] as num?)?.toInt() ?? 0)
+            .catchError((_) => 0),
       ]);
       final days = <Map<String, dynamic>>[
         ...(((r[1] as Map)['days'] as List?) ?? const []).cast<Map>().map(Map<String, dynamic>.from),
@@ -107,6 +112,7 @@ class CardScreenState extends State<CardScreen> {
               .contains(t['status']))
           .length;
       _unread = r[3] as int;
+      _toSign = r[5] as int;
       _pending = (r[4] as List<RequestItem>).where((i) => i.pending).take(3).toList();
     } catch (e) {
       debugPrint('Card: $e');
@@ -206,6 +212,18 @@ class CardScreenState extends State<CardScreen> {
               const SizedBox(height: 18),
               _stampBlock(l, p),
               const SizedBox(height: 22),
+            ],
+            if (_toSign > 0) ...[
+              LeaderRow(
+                label: Text(l.t('tc.toSign'),
+                    style: TextStyle(
+                        fontSize: 15, fontWeight: FontWeight.w700, color: p.pending)),
+                value: '$_toSign',
+                valueColor: p.pending,
+                minHeight: 48,
+                onTap: widget.onOpenRequests,
+              ),
+              const SizedBox(height: 18),
             ],
             if (_pending.isNotEmpty) _pendingBlock(l, p),
           ],

@@ -36,7 +36,10 @@ class MonthScreenState extends State<MonthScreen> {
 
   Future<void> reload() async {
     final eid = context.read<AuthProvider>().employeeId;
-    if (eid.isEmpty) return;
+    if (eid.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = _days.isEmpty);
     try {
       final r = await _api.getCheckinSummary(eid, month: Fmt.ym(_month));

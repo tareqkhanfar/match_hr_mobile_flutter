@@ -4,9 +4,11 @@ import 'package:provider/provider.dart';
 import '../l10n/app_localizations.dart';
 import '../providers/auth_provider.dart';
 import '../providers/settings_provider.dart';
+import '../services/erpnext_api_service.dart';
 import '../services/requests_feed.dart';
 import '../utils/theme.dart';
 import '../widgets/paper.dart';
+import '../widgets/approval_sheet.dart';
 import '../widgets/request_row.dart';
 import 'advance_screen.dart';
 import 'expense_form_screen.dart';
@@ -24,6 +26,7 @@ class RequestsScreen extends StatefulWidget {
 class RequestsScreenState extends State<RequestsScreen> {
   bool _loading = true;
   List<RequestItem> _items = [];
+  List<Approval> _approvals = [];
   RequestKind? _filter;
 
   @override
@@ -36,8 +39,17 @@ class RequestsScreenState extends State<RequestsScreen> {
     final auth = context.read<AuthProvider>();
     final settings = context.read<SettingsProvider>();
     final l = AppLocalizations.of(context);
-    if (auth.employeeId.isEmpty) return;
+    if (auth.employeeId.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     setState(() => _loading = _items.isEmpty);
+    // Approvals load beside the feed; servers without the endpoint, and
+    // users who approve nothing, simply get no "waiting for you" section.
+    final approvals = ErpNextApiService()
+        .getPendingApprovals()
+        .then(Approval.fromResponse)
+        .catchError((Object _) => <Approval>[]);
     try {
       _items = await RequestsFeed.load(
           employee: auth.employeeId,
@@ -47,6 +59,11 @@ class RequestsScreenState extends State<RequestsScreen> {
     } catch (e) {
       debugPrint('Requests: $e');
     }
+    _approvals = (await approvals)
+        .where((a) => a.isLeave
+            ? settings.isVisible(AppSection.leaves)
+            : settings.isVisible(AppSection.expenses))
+        .toList();
     if (mounted) setState(() => _loading = false);
   }
 
@@ -54,6 +71,14 @@ class RequestsScreenState extends State<RequestsScreen> {
     final changed = await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => screen));
     if (mounted && changed != false) reload();
+  }
+
+  Future<void> _decide(Approval a) async {
+    final decided = await showApprovalSheet(context, a,
+        currency: context.read<AuthProvider>().currency);
+    if (!mounted || !decided) return;
+    setState(() => _approvals.removeWhere((x) => x.name == a.name));
+    reload();
   }
 
   void _chooseForm() {
@@ -151,6 +176,27 @@ class RequestsScreenState extends State<RequestsScreen> {
               label: Text(l.t('tc.newRequest')),
             ),
           ]),
+          if (!_loading && _approvals.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            SectionTitle(l.t('tc.toSign'),
+                trailing: StampText('${_approvals.length}', size: 18, color: p.pending)),
+            MetaText(l.t('tc.toSignSub')),
+            const SizedBox(height: 8),
+            PaperSheet(
+              borderColor: p.pending,
+              child: Column(children: [
+                for (var i = 0; i < _approvals.length; i++)
+                  ApprovalRow(
+                    item: _approvals[i],
+                    currency: context.read<AuthProvider>().currency,
+                    last: i == _approvals.length - 1,
+                    onTap: () => _decide(_approvals[i]),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 20),
+            SectionTitle(l.t('tc.requests')),
+          ],
           const SizedBox(height: 12),
           FilterTabs<RequestKind?>(
             tabs: filters,

@@ -40,7 +40,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
   Future<void> _load() async {
     final eid = context.read<AuthProvider>().employeeId;
-    if (eid.isEmpty) return;
+    if (eid.isEmpty) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
     final now = DateTime.now();
     final start = DateTime(now.year, now.month - 5, 1);
     try {
