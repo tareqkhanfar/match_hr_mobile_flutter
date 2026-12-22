@@ -776,12 +776,17 @@ void main() {
     }
   });
 
-  // ── Google Play screenshots (raw; framed by store/tools/frame_shots.py) ──
-  testWidgets('store screenshots, Arabic, Android', (t) async {
-    if (Platform.environment['STORE_SHOTS'] == null) return;
+  // ── Store screenshots (raw; framed by store/tools/frame_shots.py) ──
+  // STORE_SHOTS=1 for Google Play, STORE_SHOTS=ios for the App Store.
+  testWidgets('store screenshots, Arabic', (t) async {
+    final store = Platform.environment['STORE_SHOTS'];
+    if (store == null) return;
+    final ios = store == 'ios';
+    final platform = ios ? TargetPlatform.iOS : TargetPlatform.android;
+    final size = ios ? const Size(430, 860) : const Size(390, 780);
     Future<void> shot(String n) => _shot(t, 'store-$n', ratio: 3);
-    await run(t, 'store-tmp', platform: TargetPlatform.android,
-        size: const Size(390, 780), then: (t) async {
+    await run(t, 'store-tmp', platform: platform,
+        size: size, then: (t) async {
       await shot('1-card');
       await t.tap(find.text('الشهر').last);
       await _settle(t);
@@ -795,15 +800,15 @@ void main() {
       await _settle(t);
       await shot('5-salary');
     });
-    await run(t, 'store-tmp', platform: TargetPlatform.android,
-        size: const Size(390, 780), home: const LeaveFormScreen(),
+    await run(t, 'store-tmp', platform: platform,
+        size: size, home: const LeaveFormScreen(),
         then: (t) async {
       await t.tap(find.text('إجازة سنوية').first);
       await _settle(t);
       await shot('4-leave');
     });
-    await run(t, 'store-tmp', platform: TargetPlatform.android,
-        size: const Size(390, 780), home: const OvertimeScreen(),
+    await run(t, 'store-tmp', platform: platform,
+        size: size, home: const OvertimeScreen(),
         then: (t) async => shot('6-overtime'));
   });
 }
